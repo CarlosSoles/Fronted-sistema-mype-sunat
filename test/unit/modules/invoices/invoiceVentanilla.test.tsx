@@ -189,6 +189,6 @@ it('recupera el borrador real de la pantalla y conserva lo digitado tras un erro
  await waitFor(()=>expect(screen.getByLabelText('Razón social / nombre')).toHaveValue('Cliente de prueba'));
  expect(screen.getByLabelText('Cantidad de la línea 1',{exact:true})).toHaveValue(2);
  vi.mocked(invoicesApi.emitirComprobante).mockRejectedValueOnce({response:{data:{message:'El servicio no pudo procesar el intento.'}}});
- fireEvent.click(screen.getByRole('button',{name:'Emitir comprobante'}));fireEvent.click(await screen.findByRole('button',{name:'Confirmar emisión'}));
+ await waitFor(()=>{fireEvent.click(screen.getByRole('button',{name:'Emitir comprobante'}));expect(screen.getByRole('button',{name:'Confirmar emisión'})).toBeVisible();});fireEvent.click(screen.getByRole('button',{name:'Confirmar emisión'}));
  await screen.findByText('No se emitió');expect(screen.getByLabelText('Cantidad de la línea 1',{exact:true})).toHaveValue(2);expect(screen.getByLabelText('Razón social / nombre')).toHaveValue('Cliente de prueba');expect(localStorage.getItem(key)).not.toBeNull();localStorage.removeItem(key);
 });
