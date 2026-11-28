@@ -1,3 +1,4 @@
+import { useInvoiceReceiverIdentity } from '../hooks/useInvoiceReceiverIdentity';
 import { useInvoiceNoteEmission } from '../hooks/useInvoiceNoteEmission';
 import { InvoiceNoteFields } from '../components/InvoiceNoteFields';
 import { borradorInicial, esTipoNota } from '../lib/invoiceEmitDraft';
@@ -418,7 +419,8 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
     if (siguiente === '03') { setFormaPago('Contado'); setCuotas([]); }
     setResultado(null);
   };
-  const incidencias = [...invoiceFormIssues({tipo,serie:serieActual,fecha:fechaEmision,documento:clienteDoc,nombre:clienteRazonSocial,items,descuento:descuentoGlobal,productos,detraccion:detraccion.aplica,medioDetraccion:medioPagoDetraccion,forma:formaPago,cuotas,neto:netoPendiente}), ...notaEmision.pendientes];
+  const cruceReceptor = useInvoiceReceiverIdentity(clienteDoc, clienteRazonSocial, clienteSeleccionado, tipo);
+  const incidencias = [...invoiceFormIssues({tipo,serie:serieActual,fecha:fechaEmision,documento:clienteDoc,nombre:clienteRazonSocial,items,descuento:descuentoGlobal,productos,detraccion:detraccion.aplica,medioDetraccion:medioPagoDetraccion,forma:formaPago,cuotas,neto:netoPendiente}), ...notaEmision.pendientes, ...(cruceReceptor.problema ? [cruceReceptor.problema] : [])];
   const feedback = useInvoiceBlur(incidencias);
   const resumenErroresRef = useRef<HTMLDivElement>(null);
   const [revisar,setRevisar] = useState(false);
@@ -448,7 +450,9 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
   const emitir = async (evento: React.FormEvent) => {
     evento.preventDefault();
     if (!puedeOperar || enviando) return;
+    if (cruceReceptor.fallo) void cruceReceptor.reintentar();
     if (incidencias.length) {
+      setRevisar(false);
       feedback.mostrar(); setResultado(null); revisionConfirmada.current=false;
       requestAnimationFrame(()=>resumenErroresRef.current?.focus()); return;
     }
