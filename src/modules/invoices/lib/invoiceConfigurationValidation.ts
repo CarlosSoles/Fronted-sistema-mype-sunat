@@ -13,7 +13,7 @@ export function errorConfiguracionFiscal(fiscal: Record<string, string>): string
   for (const [campo, maximo] of [['domicilio_fiscal', 200], ['departamento_fiscal', 30], ['provincia_fiscal', 30], ['distrito_fiscal', 30]] as const) {
     if ((fiscal[campo] ?? '').length > maximo) return `${campo}: máximo ${maximo} caracteres.`;
   }
-  for (const [campo, digitos] of [['ubigeo_fiscal', 6], ['local_anexo', 4]] as const) {
+  for (const [campo, digitos] of [['ubigeo_fiscal', 6], ['local_anexo', 4], ['cuenta_banco_nacion', 11]] as const) {
     const valor = fiscal[campo]?.trim();
     if (valor && !new RegExp(`^[0-9]{${digitos}}$`).test(valor)) return `${campo}: debe contener ${digitos} dígitos.`;
   }
