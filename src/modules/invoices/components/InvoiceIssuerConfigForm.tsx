@@ -96,7 +96,15 @@ export const InvoiceIssuerConfigForm = ({ config, ruc, guardar }: {
           <option value="MINORISTA">Minorista (preselecciona Boleta 03)</option>
         </select>
       </PageField>
-      <PageField label="Cuenta de detracciones del Banco de la Nación" htmlFor="cfg-cuenta-bn"><input id="cfg-cuenta-bn" className={clase} inputMode="numeric" pattern="[0-9]{11}" maxLength={11} value={fiscal.cuenta_banco_nacion} onChange={e => setFiscal({ ...fiscal, cuenta_banco_nacion: e.target.value })} /><p>Cuenta propia de la empresa (11 dígitos). Sin ella se bloquean las operaciones sujetas a SPOT.</p></PageField>
+      <PageField label="Cuenta de detracciones del Banco de la Nación" htmlFor="cfg-cuenta-bn"><input id="cfg-cuenta-bn" className={clase} inputMode="numeric" pattern="[0-9]{11}" maxLength={11} value={fiscal.cuenta_banco_nacion} onPaste={e => {
+        e.preventDefault();
+        const input = e.currentTarget;
+        const inicio = input.selectionStart ?? input.value.length;
+        const fin = input.selectionEnd ?? inicio;
+        const pegado = e.clipboardData.getData('text').replace(/[^0-9]/g, '');
+        const cuenta = (input.value.slice(0, inicio) + pegado + input.value.slice(fin)).replace(/[^0-9]/g, '').slice(0, 11);
+        setFiscal({ ...fiscal, cuenta_banco_nacion: cuenta });
+      }} onChange={e => setFiscal({ ...fiscal, cuenta_banco_nacion: e.target.value.replace(/[^0-9]/g, '').slice(0, 11) })} /><p>Cuenta propia de la empresa (11 dígitos). Sin ella se bloquean las operaciones sujetas a SPOT.</p></PageField>
       <PageField label="Local anexo (Catálogo 59)" htmlFor="cfg-local_anexo"><input id="cfg-local_anexo" inputMode="numeric" pattern="[0-9]{4}" className={clase} maxLength={4} value={fiscal.local_anexo} onChange={e => setFiscal({ ...fiscal, local_anexo: e.target.value })} /></PageField>
       <PageField label="Domicilio fiscal" htmlFor="cfg-domicilio_fiscal"><input id="cfg-domicilio_fiscal" className={clase} maxLength={200} value={fiscal.domicilio_fiscal} onChange={e => setFiscal({ ...fiscal, domicilio_fiscal: e.target.value })} /></PageField>
       <PageField label="Ubigeo fiscal" htmlFor="cfg-ubigeo_fiscal"><input id="cfg-ubigeo_fiscal" inputMode="numeric" pattern="[0-9]{6}" className={clase} maxLength={6} value={fiscal.ubigeo_fiscal} onChange={e => setFiscal({ ...fiscal, ubigeo_fiscal: e.target.value })} /></PageField>
