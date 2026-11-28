@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import InvoiceEmissionPage from '@/modules/invoices/pages/InvoiceEmissionPage';
 import { invoicesApi } from '@/modules/invoices/services/invoicesApi';
 import { useAuthStore as billingAuth } from '@/stores/authStore';
@@ -6,7 +7,7 @@ import { cleanup,fireEvent,render,screen,waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach,beforeEach as billingBeforeEach,expect,it,vi } from 'vitest';
 import { confirmarRevisionSiAbierta } from '../../../fixtures/invoiceEmissionProduct';
-vi.mock('@/lib/axios',()=>({apiClient:{get:vi.fn(async()=>({data:{series:[{document_type:'01',series:'F001',is_active:true}]}}))}}));
+vi.mock('@/lib/axios',()=>({apiClient:{get:vi.fn(async(url:string)=>({data:url==='/invoices/config'?{series:[{document_type:'01',series:'F001',is_active:true}]}:[]}))}}));
 vi.mock('@/modules/invoices/components/RetencionMaestro',()=>({RetencionMaestro:()=>null}));
 vi.mock('@/modules/invoices/services/invoicesApi',()=>({invoicesApi:{emitirComprobante:vi.fn(async()=>{throw Error('Captura local')})}}));
 vi.mock('@/modules/invoices/services/inventoryProductsApi',()=>({cargarProductosAlmacen:vi.fn(async()=>[{sku:'CEM',descripcion:'Cemento',unidad:'NIU',valorUnitario:100,precioUnitario:118,afectacion:'10',stock:100,vendible:true}])}));
@@ -24,7 +25,7 @@ it('Alt+C/P/L funciona desde body y por code, sin duplicarse dentro del formular
  expect(document.activeElement).toBe(screen.getByLabelText('Buscar producto'));
 });
 it('Ctrl+Enter fuera del form abre revisión y confirmar ejecuta las validaciones y un solo POST',async()=>{
- await montar();fireEvent.change(document.getElementById('doc-cliente')!,{target:{value:'20100070970'}});fireEvent.change(screen.getByLabelText('Razón social / nombre'),{target:{value:'Cliente'}});fireEvent.change(screen.getByLabelText('Buscar producto'),{target:{value:'CEM'}});fireEvent.click(screen.getByRole('button',{name:/CEM · Cemento/}));
+ await montar();fireEvent.change(document.getElementById('doc-cliente')!,{target:{value:'20100070970'}});fireEvent.change(screen.getByLabelText('Razón social / nombre'),{target:{value:'Cliente'}});fireEvent.change(screen.getByLabelText('Buscar producto'),{target:{value:'CEM'}});await userEvent.click(screen.getByRole('button',{name:/CEM · Cemento/}));
  fireEvent.keyDown(document.body,{ctrlKey:true,key:'Enter',code:'Enter'});expect(screen.getByRole('dialog')).toBeTruthy();expect(invoicesApi.emitirComprobante).not.toHaveBeenCalled();
  fireEvent.click(screen.getByRole('button',{name:'Confirmar emisión revisada'})); confirmarRevisionSiAbierta();await waitFor(()=>expect(invoicesApi.emitirComprobante).toHaveBeenCalledTimes(1));
 });
