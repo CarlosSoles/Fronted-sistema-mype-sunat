@@ -7,3 +7,8 @@ describe('validación de series y configuración', () => {
   it.each([['domicilio_fiscal',200],['departamento_fiscal',30],['provincia_fiscal',30],['distrito_fiscal',30]] as const)('limita %s', (campo, max) => { expect(errorConfiguracionFiscal({[campo]:'a'.repeat(max)})).toBeUndefined(); expect(errorConfiguracionFiscal({[campo]:'a'.repeat(max+1)})).toBeTruthy(); });
   it('preserva ceros iniciales de códigos fiscales', () => { expect(errorConfiguracionFiscal({ubigeo_fiscal:'010101',local_anexo:'0000'})).toBeUndefined(); expect(errorConfiguracionFiscal({ubigeo_fiscal:'10101'})).toBeTruthy(); expect(errorConfiguracionFiscal({local_anexo:'1e03'})).toBeTruthy(); });
 });
+
+describe('cuenta de detracciones BN', () => {
+  it.each(['00019123456', ''])('permite cuenta válida o vacía: %s', cuenta_banco_nacion => expect(errorConfiguracionFiscal({cuenta_banco_nacion})).toBeUndefined());
+  it.each(['12345ABC', '1234567890', '123456789012'])('rechaza %s con mensaje específico', cuenta_banco_nacion => expect(errorConfiguracionFiscal({cuenta_banco_nacion})).toBe('cuenta_banco_nacion: debe contener 11 dígitos.'));
+});
