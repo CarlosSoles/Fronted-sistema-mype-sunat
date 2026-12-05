@@ -96,6 +96,12 @@ const AccountingIncomeStatementPage = React.lazy(() => import('@/modules/account
 const AccountingBalanceSheetPage = React.lazy(() => import('@/modules/accounting/pages/AccountingBalanceSheetPage'));
 const AccountingAuditPage = React.lazy(() => import('@/modules/accounting/pages/AccountingAuditPage'));
 
+// Panel de resiliencia: estado del circuito, cola de muertos y simulación de
+// caída. Existía escrito pero sin ruta, así que no había forma de usarlo.
+const ResilienceDashboardPage = React.lazy(
+  () => import('@/modules/resilience/pages/ResilienceDashboardPage'),
+);
+
 // Fallback de carga durante la descarga del chunk
 const PageLoadingFallback = () => (
   <div className="h-[60vh] flex flex-col items-center justify-center gap-3 text-muted-foreground">
@@ -238,6 +244,8 @@ export const AppRoutes = () => {
             <Route path="/invoices/configuracion/precios" element={<RoleProtectedRoute ><InvoicePricesPage /></RoleProtectedRoute>} />
             <Route path="/usuarios/almacenes" element={<RoleProtectedRoute ><UserWarehousesPage /></RoleProtectedRoute>} />
             <Route path="/usuarios/permisos" element={<RoleProtectedRoute ><RolePermissionsPage /></RoleProtectedRoute>} />
+            {/* Solo el administrador puede simular caídas del servicio externo. */}
+            <Route path="/resiliencia" element={<RoleProtectedRoute roles={['ADMIN']}><ResilienceDashboardPage /></RoleProtectedRoute>} />
             <Route path="/sales" element={<RoleProtectedRoute ><SalesPosPage /></RoleProtectedRoute>} />
             <Route path="/sales/pos" element={<RoleProtectedRoute ><SalesPosPage /></RoleProtectedRoute>} />
             <Route path="/sales/historial" element={<RoleProtectedRoute ><SalesHistoryPage /></RoleProtectedRoute>} />
