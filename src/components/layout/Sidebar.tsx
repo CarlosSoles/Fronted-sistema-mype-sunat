@@ -150,7 +150,7 @@ export const NAV_ITEMS: NavItem[] = [
     subItems: [
       { title: 'Usuarios y almacenes', path: '/usuarios/almacenes', icon: Settings },
       { title: 'Permisos por módulo', path: '/usuarios/permisos', icon: Settings },
-      { title: 'Panel de resiliencia', path: '/resiliencia', icon: Activity, adelanto: { moduleCode: 'M1' } },
+      { title: 'Panel de resiliencia', path: '/resiliencia', icon: Activity, adelanto: { moduleCode: 'M1' }, adminOnly: true },
     ],
   },
   {
