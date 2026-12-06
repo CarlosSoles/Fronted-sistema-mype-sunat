@@ -100,9 +100,11 @@ import { CreditInstallmentsEditor } from '../components/CreditInstallmentsEditor
 import {
   actualizarItem,
   calcularItem,
+  cantidadValidaParaUnidad,
   itemDesdeProducto,
   type ItemBorrador,
 } from '../lib/invoiceItems';
+import { validarNombreTercero } from '@/modules/customs/libPartnerValidation';
 import {
   repartirPago,
 } from '../lib/invoiceDetraccionLinea';
@@ -230,9 +232,29 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
     };
   }, [almacen, esNota]);
 
+  const revisionStock = useMemo(
+    () => revisarGrilla(items, productos, { nota: esNota, estado: catalogoEstado }),
+    [items, productos, esNota, catalogoEstado],
+  );
+
+  // Las líneas con cantidad inválida o por encima del stock disponible no se
+  // dan por válidas ni inflan los totales en vivo (p. ej. 999999999).
+  const itemsCalculables = useMemo(
+    () =>
+      items.filter(
+        (item, i) =>
+          cantidadValidaParaUnidad(item.cantidad, item.unidad, esNota) &&
+          revisionStock.lineas[i]?.gravedad !== 'error',
+      ),
+    [items, esNota, revisionStock],
+  );
+
   // Liquidación real línea por línea: cada línea aporta según su afectación y
   // las gratuitas no cobran. No hay un 18 % sobre el total.
-  const totales = useMemo(() => liquidarDescuentoGlobal(items, descuentoGlobal), [items, descuentoGlobal]);
+  const totales = useMemo(
+    () => liquidarDescuentoGlobal(itemsCalculables, descuentoGlobal),
+    [itemsCalculables, descuentoGlobal],
+  );
 
   /**
    * Desglose por afectación del Catálogo 07.
@@ -243,21 +265,21 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
    */
   const porAfectacion = useMemo(() => {
     const acumulado = { GRAVADA: 0, EXONERADA: 0, INAFECTA: 0, GRATUITA: 0 };
-    for (const item of items) {
+    for (const item of itemsCalculables) {
       acumulado[item.afectacion] += calcularItem(item).base;
     }
     acumulado.GRAVADA = totales.gravado;
     return acumulado;
-  }, [items, totales.gravado]);
+  }, [itemsCalculables, totales.gravado]);
 
   const [medioPagoDetraccion, setMedioPagoDetraccion] = useState<MedioPagoDetraccion | ''>('');
   const importeTotal = totales.total;
-  const igvReferencial = igvReferencialGratuito(items);
+  const igvReferencial = igvReferencialGratuito(itemsCalculables);
 
   // Detracción por LÍNEA: "los productos son con detracción, no la factura".
   const detraccion = useMemo(
-    () => esNota ? detraccionConDescuento([], null) : detraccionConDescuento(items, descuentoGlobal),
-    [items, descuentoGlobal, esNota],
+    () => esNota ? detraccionConDescuento([], null) : detraccionConDescuento(itemsCalculables, descuentoGlobal),
+    [itemsCalculables, descuentoGlobal, esNota],
   );
 
   // Retención del IGV: es del CLIENTE, no del comprobante.
@@ -420,7 +442,8 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
     setResultado(null);
   };
   const cruceReceptor = useInvoiceReceiverIdentity(clienteDoc, clienteRazonSocial, clienteSeleccionado, tipo);
-  const incidencias = [...invoiceFormIssues({tipo,serie:serieActual,fecha:fechaEmision,documento:clienteDoc,nombre:clienteRazonSocial,items,descuento:descuentoGlobal,productos,detraccion:detraccion.aplica,medioDetraccion:medioPagoDetraccion,forma:formaPago,cuotas,neto:netoPendiente}), ...notaEmision.pendientes, ...(cruceReceptor.problema ? [cruceReceptor.problema] : [])];
+  const receptorHeredado = esNota && Boolean(notaEmision.afectado);
+  const incidencias = [...invoiceFormIssues({tipo,serie:serieActual,fecha:fechaEmision,documento:clienteDoc,nombre:clienteRazonSocial,items,descuento:descuentoGlobal,productos,detraccion:detraccion.aplica,medioDetraccion:medioPagoDetraccion,forma:formaPago,cuotas,neto:netoPendiente,heredadoDeOrigen:receptorHeredado}), ...notaEmision.pendientes, ...(cruceReceptor.problema ? [cruceReceptor.problema] : [])];
   const feedback = useInvoiceBlur(incidencias);
   const resumenErroresRef = useRef<HTMLDivElement>(null);
   const [revisar,setRevisar] = useState(false);
@@ -486,10 +509,10 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
       return;
     }
     if (!documentoValidoParaTipo(tipo, clienteDoc.trim())) {
-      setResultado({ ok: false, mensaje: mensajeErrorDocumento(tipo) });
+      setResultado({ ok: false, mensaje: mensajeErrorDocumento(tipo, clienteDoc) });
       return;
     }
-    const problemasContenido = problemasContenidoEmision({ tipo, clienteRazonSocial, items, descuentoGlobal });
+    const problemasContenido = problemasContenidoEmision({ tipo, clienteRazonSocial, items, descuentoGlobal, heredadoDeOrigen: receptorHeredado });
     if (problemasContenido.length) {
       setResultado({ ok: false, mensaje: problemasContenido[0] });
       return;
@@ -624,8 +647,23 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
               {esNota && notaEmision.pendientes.length > 0 && <div className="rounded border p-3 text-sm" aria-label="Requisitos de la nota">{notaEmision.pendientes.map((p,i) => <p key={i}>{p.mensaje}</p>)}</div>}
               <h3 className="text-sm font-medium">Cliente</h3>
               <CustomerLookupField
-                disabled={esNota && Boolean(notaEmision.afectado)}
-                erroresExternos={{documento:feedback.mensaje('#doc-cliente'),nombre:feedback.mensaje('#razon-cliente')}}
+                disabled={receptorHeredado}
+                erroresExternos={{
+                  documento:
+                    feedback.mensaje('#doc-cliente') ||
+                    (clienteDoc.trim() && /\D/.test(clienteDoc.trim())
+                      ? mensajeErrorDocumento(tipo, clienteDoc)
+                      : undefined),
+                  nombre:
+                    feedback.mensaje('#razon-cliente') ||
+                    (!receptorHeredado && clienteRazonSocial.trim()
+                      ? validarNombreTercero(clienteRazonSocial, 'La razón social del cliente', {
+                          requerido: true,
+                          min: 1,
+                          max: 1500,
+                        })
+                      : undefined),
+                }}
                 unico={tipo === '03'}
                 documento={clienteDoc}
                 razonSocial={clienteRazonSocial}
@@ -635,7 +673,7 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
                     : 'DNI / documento del comprador'
                 }
                 placeholderDocumento={tipo === '01' ? '20100070970' : '70123456'}
-                errorDocumento={clienteDoc.length > 0 && !documentoValidoParaTipo(tipo, clienteDoc) ? mensajeErrorDocumento(tipo) : undefined}
+                errorDocumento={clienteDoc.length > 0 && !documentoValidoParaTipo(tipo, clienteDoc) ? mensajeErrorDocumento(tipo, clienteDoc) : undefined}
                 onDocumentoChange={(valor) => {
                   if (tipo !== '03') rucAutofill.consultar(valor);
                   setClienteDireccion('');
@@ -817,7 +855,7 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
                 <span>IGV (18 %)</span>
                 <span>S/ {totales.igv.toFixed(2)}</span>
               </div>
-              {items.some(i => i.afectacion === 'GRATUITA') && <div className="flex justify-between"><span>Op. gratuita (referencial)</span><span>S/ {items.filter(i => i.afectacion === 'GRATUITA').reduce((s, i) => s + i.cantidad * i.valorUnitario, 0).toFixed(2)}</span></div>}
+              {itemsCalculables.some(i => i.afectacion === 'GRATUITA') && <div className="flex justify-between"><span>Op. gratuita (referencial)</span><span>S/ {itemsCalculables.filter(i => i.afectacion === 'GRATUITA').reduce((s, i) => s + i.cantidad * i.valorUnitario, 0).toFixed(2)}</span></div>}
               {igvReferencial > 0 && <div className="flex justify-between"><span>IGV referencial (no se cobra)</span><span>S/ {igvReferencial.toFixed(2)}</span></div>}
               {descuentoGlobal && <div className="flex justify-between"><span>Descuento global ({descuentoGlobal.codigo})</span><span>− S/ {descuentoGlobal.monto.toFixed(2)}</span></div>}
               {totales.icbper > 0 && (

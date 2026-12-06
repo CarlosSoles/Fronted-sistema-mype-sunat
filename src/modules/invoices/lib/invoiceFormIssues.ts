@@ -14,6 +14,7 @@ export function invoiceFormIssues(v: {
  tipo:'01'|'03'|'07'|'08';serie:string;fecha:string;documento:string;nombre:string;items:readonly ItemBorrador[];
  descuento:DescuentoGlobal|null;productos:readonly ProductoBuscado[];detraccion:boolean;medioDetraccion:string;
  forma:'Contado'|'Credito';cuotas:readonly {monto:number;vencimiento:string}[];neto:number;
+ heredadoDeOrigen?:boolean;
 }):FormIssue[] {
  const out:FormIssue[]=[];
  const push=(selector:string,mensaje?:string|null)=>{if(mensaje&&!out.some(i=>i.selector===selector&&i.mensaje===mensaje))out.push({selector,mensaje});};
@@ -22,8 +23,8 @@ export function invoiceFormIssues(v: {
  if(v.detraccion&&!v.medioDetraccion)push('[aria-label="Medio de pago de la detracción"]','Seleccione el medio de pago de la detracción.');
  push('#fecha-emision',problemaDeFechaEmision(v.fecha,undefined,v.tipo));
  if(!v.documento.trim())push('#doc-cliente',v.tipo==='01'?'La factura exige el RUC del cliente.':'Indique el documento del comprador.');
- else if(!documentoValidoParaTipo(v.tipo,v.documento.trim()))push('#doc-cliente',mensajeErrorDocumento(v.tipo));
- for(const mensaje of problemasContenidoEmision({tipo:v.tipo,clienteRazonSocial:v.nombre,items:v.items,descuentoGlobal:v.descuento})){
+ else if(!documentoValidoParaTipo(v.tipo,v.documento.trim()))push('#doc-cliente',mensajeErrorDocumento(v.tipo,v.documento));
+ for(const mensaje of problemasContenidoEmision({tipo:v.tipo,clienteRazonSocial:v.nombre,items:v.items,descuentoGlobal:v.descuento,heredadoDeOrigen:v.heredadoDeOrigen})){
   if(mensaje.includes('razón social'))push(v.tipo==='03'?'#doc-cliente':'#razon-cliente',mensaje);
   else if(/descuento global/i.test(mensaje))push('[data-invoice-discount]',mensaje);
   else {

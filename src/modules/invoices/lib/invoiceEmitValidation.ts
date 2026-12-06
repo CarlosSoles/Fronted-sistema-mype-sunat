@@ -71,7 +71,12 @@ export const documentoValidoParaTipo = (
 };
 
 /** Mensaje de error del documento del cliente según el tipo de comprobante. */
-export const mensajeErrorDocumento = (tipo: TipoEmisible): string => {
+export const mensajeErrorDocumento = (tipo: TipoEmisible, doc?: string): string => {
+  if (doc && /\D/.test(doc.trim())) {
+    if (tipo === '01') return 'La Factura exige un RUC válido de 11 dígitos (solo números, sin letras ni símbolos)';
+    if (tipo === '03') return 'La Boleta admite DNI de 8 dígitos o RUC de 11 dígitos (solo números, sin letras ni símbolos)';
+    return 'El documento del comprador solo admite dígitos (DNI de 8 dígitos o RUC de 11 dígitos)';
+  }
   if (tipo === '01') return 'La Factura exige un RUC válido (módulo 11)';
   if (tipo === '03') return 'La Boleta admite DNI válido de 8 dígitos o RUC válido (módulo 11)';
   return 'Documento inválido (RUC módulo 11 o DNI de 8 dígitos)';

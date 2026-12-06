@@ -1,6 +1,7 @@
 import { bolsasBloqueadasEnBoleta, BOLETA_GRATUITA_BOLSAS } from './invoiceBags';
 import { esCodigoGratuito, validarItems, type ItemBorrador } from './invoiceItems';
 import { liquidarDescuentoGlobal, type DescuentoGlobal } from './invoiceDescuentoGlobal';
+import { validarNombreTercero } from '@/modules/customs/libPartnerValidation';
 
 /** Misma excepción de creación fiscal: solo 01/03 íntegramente gratuitas válidas. */
 export function esDocumentoIntegramenteGratuito(tipo: string, items: readonly ItemBorrador[]): boolean {
@@ -15,10 +16,19 @@ export function esDocumentoIntegramenteGratuito(tipo: string, items: readonly It
 export function problemasContenidoEmision(input: {
   tipo: string; clienteRazonSocial: string; items: readonly ItemBorrador[];
   descuentoGlobal?: DescuentoGlobal | null;
+  heredadoDeOrigen?: boolean;
 }): string[] {
   const errores: string[] = [];
   if (!input.clienteRazonSocial.trim()) errores.push('Falta la razón social del cliente.');
-  if (Array.from(input.clienteRazonSocial).length > 1500) errores.push('La razón social del cliente admite como máximo 1500 caracteres.');
+  else if (Array.from(input.clienteRazonSocial).length > 1500) errores.push('La razón social del cliente admite como máximo 1500 caracteres.');
+  else if (!input.heredadoDeOrigen) {
+    const errorNombre = validarNombreTercero(input.clienteRazonSocial, 'La razón social del cliente', {
+      requerido: true,
+      min: 1,
+      max: 1500,
+    });
+    if (errorNombre) errores.push(errorNombre);
+  }
   for (const error of validarItems(input.items, ['07', '08'].includes(input.tipo))) {
     errores.push(...error.motivos.map(m => `${error.indice >= 0 ? `Línea ${error.indice + 1}` : 'Detalle'}: ${m}`));
   }

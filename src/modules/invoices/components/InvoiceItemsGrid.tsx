@@ -17,16 +17,18 @@ import { normalizarAfectacionProducto } from '../lib/invoiceItems';
  */
 import { useInvoiceDuplicate } from './useInvoiceDuplicate';
 import { InvoiceIntegerInput } from './InvoiceIntegerInput';
+import { InvoiceQuantityInput } from './InvoiceQuantityInput';
 import { InvoiceMoneyInput } from './InvoiceMoneyInput';
 import { Fragment, useRef, useState } from 'react';
 import { Button, PageText } from '@/components/ui';
 import { InventoryProductSearchSelect } from './InventoryProductSearchSelect';
 import {
   calcularItem,
+  unidadDiscreta,
   type ItemBorrador,
 } from '../lib/invoiceItems';
 import { CODIGOS_DETRACCION } from '../lib/invoiceDetraccion';
-import { revisarGrilla } from '../lib/invoiceStockLinea';
+import { maximosStockPorLinea, revisarGrilla } from '../lib/invoiceStockLinea';
 import type { ProductoBuscado } from '../lib/invoiceSearch';
 
 const OPCIONES_GRATUITAS = Object.entries(NOMBRES_AFECTACION).filter(([codigo]) => { try { return normalizarAfectacionProducto(codigo) === 'GRATUITA'; } catch { return false; } });
@@ -96,6 +98,8 @@ export const InvoiceItemsGrid = ({
    */
   const duplicado = useInvoiceDuplicate(items, onCambiar, onEliminar, onAgregarConProducto, esNota);
   const revision = revisarGrilla(items, productos, { nota: esNota, estado: catalogoEstado });
+  const maximosStock = maximosStockPorLinea(items, productos, esNota);
+  const erroresStock = revision.lineas.filter((l) => l.gravedad === 'error' && l.disponible !== undefined).length;
 
   return (
     <div ref={grillaRef} className="invoice-items-integrated @container/items min-w-0 space-y-2 sm:col-span-2">
@@ -157,13 +161,34 @@ export const InvoiceItemsGrid = ({
               const totales = calcularItem(item);
               const revisionLinea = revision.lineas[i];
               const conError = revisionLinea?.gravedad === 'error';
+              const maxLinea = cantidadesMaximas?.[i] ?? maximosStock[i];
+              const excedeOrigen = cantidadesMaximas !== undefined && Number.isFinite(item.cantidad) && item.cantidad > cantidadesMaximas[i];
+              const errorCantidadLinea =
+                errores.cantidad ||
+                (conError ? revisionLinea.mensaje : '') ||
+                (excedeOrigen ? `Supera las unidades disponibles del origen (máximo ${cantidadesMaximas[i]}).` : '');
+              const cantidadInvalida = Boolean(errorCantidadLinea);
+              const mostrarErrorCantidad =
+                cantidadInvalida &&
+                (mostrarErrores || editados.has(`${item.clave}:cantidad`) || excedeOrigen);
+              const esEntera = !esNota && unidadDiscreta(item.unidad);
               const mostrarBolsas = i === indiceBolsas || cantidadBolsasDe(item) !== 0 || Boolean(errorBolsas(item));
               return (
                 <Fragment key={item.clave}>
                 <tr
-                  onFocusCapture={e=>{const campo=(e.target as HTMLElement).dataset.lineField;setEnEdicion(`${item.clave}:${campo}`);if(campo)setEditados(v=>new Set([...v].filter(k=>k!==`${item.clave}:${campo}`)));}} onBlurCapture={e => {setEnEdicion('');marcarCampo(item.clave, e.target);}}
+                  onFocusCapture={e => {
+                    const campo = (e.target as HTMLElement).dataset.lineField;
+                    setEnEdicion(`${item.clave}:${campo}`);
+                    if (campo && campo !== 'cantidad') {
+                      setEditados(v => new Set([...v].filter(k => k !== `${item.clave}:${campo}`)));
+                    }
+                  }}
+                  onBlurCapture={e => {
+                    setEnEdicion('');
+                    marcarCampo(item.clave, e.target);
+                  }}
                   className={`${CLASE_FILA} rounded-lg border p-3 @min-[1000px]/items:rounded-none @min-[1000px]/items:border-0 @min-[1000px]/items:p-0 ${
-                    conError && (mostrarErrores || editados.has(`${item.clave}:cantidad`)) ? 'bg-destructive/5' : ''
+                    mostrarErrorCantidad ? 'bg-destructive/5' : ''
                   }`}
                 >
                   <td className="col-span-11 col-start-1 row-start-1 min-w-0 px-0 py-0 align-top @min-[1000px]/items:col-span-1 @min-[1000px]/items:col-start-auto @min-[1000px]/items:row-start-auto @min-[1000px]/items:px-1 @min-[1000px]/items:py-2">
@@ -203,24 +228,30 @@ export const InvoiceItemsGrid = ({
 
                   <td className="invoice-line-field col-span-4 col-start-1 row-start-2 min-w-0 px-0 py-0 align-top text-right @min-[1000px]/items:col-span-1 @min-[1000px]/items:col-start-auto @min-[1000px]/items:row-start-auto @min-[1000px]/items:px-1 @min-[1000px]/items:py-2">
                     <span aria-hidden="true" className="mb-1 block text-left text-[10px] font-medium text-muted-foreground @min-[1000px]/items:hidden">Cant.</span>
-                    <InvoiceIntegerInput
-                      aria-label={`Cantidad de la línea ${i + 1}`} data-line-field="cantidad" data-line-invalid={Boolean(errores.cantidad)}
-                      min={1} max={cantidadesMaximas?.[i]}
-                      aria-describedby={visible('cantidad') ? `${item.clave}-cantidad-error` : undefined}
-                      aria-invalid={visible('cantidad') || (cantidadesMaximas !== undefined && item.cantidad > cantidadesMaximas[i])}
-                      className={`${CLASE_CELDA} text-right`} value={item.cantidad}
+                    <InvoiceQuantityInput
+                      aria-label={`Cantidad de la línea ${i + 1}`}
+                      data-line-field="cantidad"
+                      data-line-invalid={cantidadInvalida}
+                      min={esEntera ? 1 : 0.001}
+                      max={maxLinea}
+                      step={esEntera ? '1' : 'any'}
+                      aria-describedby={mostrarErrorCantidad ? `${item.clave}-cantidad-error` : undefined}
+                      aria-invalid={mostrarErrorCantidad}
+                      className={`${CLASE_CELDA} text-right`}
+                      value={item.cantidad}
                       onValue={cantidad => {
+                        setEditados(previo => previo.has(`${item.clave}:cantidad`) ? previo : new Set(previo).add(`${item.clave}:cantidad`));
+                        const cantidadValidaDesc = Number.isFinite(cantidad) && cantidad > 0 ? cantidad : 0;
                         const descMonto = item.descuentoHeredado && item.descuentoPorcentaje
-                          ? Number(((cantidad * item.valorUnitario * item.descuentoPorcentaje) / 100).toFixed(2))
+                          ? Number(((cantidadValidaDesc * item.valorUnitario * item.descuentoPorcentaje) / 100).toFixed(2))
                           : item.descuento?.monto;
                         onCambiar(i, {
                           cantidad,
                           ...(item.descuentoHeredado && item.descuento ? { descuento: { ...item.descuento, monto: descMonto ?? 0 } } : {}),
                         });
-                      }} />
-                    {revisionLinea?.gravedad==='error' && enEdicion!==`${item.clave}:cantidad` && (mostrarErrores||editados.has(`${item.clave}:cantidad`)) && <InlineInvoiceError mensaje={revisionLinea.mensaje}/>}
-                    {visible('cantidad') && <p id={`${item.clave}-cantidad-error`} role="alert" className="text-[11px] text-destructive"><CircleAlert aria-hidden="true" className="mr-1 inline h-3 w-3" />{errores.cantidad}</p>}
-                    {cantidadesMaximas !== undefined && item.cantidad > cantidadesMaximas[i] && <p role="alert" className="text-[11px] text-destructive">Supera las unidades disponibles del origen (máximo {cantidadesMaximas[i]}).</p>}
+                      }}
+                    />
+                    <InlineInvoiceError id={`${item.clave}-cantidad-error`} mensaje={mostrarErrorCantidad ? errorCantidadLinea : undefined} />
                   </td>
 
                   <td className="invoice-line-field col-span-4 col-start-5 row-start-2 min-w-0 px-0 py-0 align-top text-right @min-[1000px]/items:col-span-1 @min-[1000px]/items:col-start-auto @min-[1000px]/items:row-start-auto @min-[1000px]/items:px-1 @min-[1000px]/items:py-2">
@@ -319,8 +350,17 @@ export const InvoiceItemsGrid = ({
                   </td>
 
                   <td className="col-span-3 col-start-12 row-start-1 min-w-0 px-0 py-0 align-top text-right @min-[1000px]/items:col-span-1 @min-[1000px]/items:col-start-auto @min-[1000px]/items:row-start-auto @min-[1000px]/items:px-1 @min-[1000px]/items:py-2">
-
-                    <span className="block break-all py-2 font-semibold tabular-nums text-foreground">{totales.total.toFixed(2)}</span>
+                    {cantidadInvalida ? (
+                      <span
+                        className="block break-all py-2 font-semibold tabular-nums text-destructive"
+                        aria-label={`Total inválido de la línea ${i + 1}`}
+                        title={errorCantidadLinea}
+                      >
+                        —
+                      </span>
+                    ) : (
+                      <span className="block break-all py-2 font-semibold tabular-nums text-foreground">{totales.total.toFixed(2)}</span>
+                    )}
                   </td>
 
                   <td className="col-span-2 col-start-15 row-start-1 min-w-0 px-0 py-0 align-top text-right @min-[1000px]/items:col-span-1 @min-[1000px]/items:col-start-auto @min-[1000px]/items:row-start-auto @min-[1000px]/items:px-0 @min-[1000px]/items:py-2">
@@ -337,7 +377,7 @@ export const InvoiceItemsGrid = ({
                   </td>
                 </tr>
                 {item.valorUnitario === 0 && !esNota && item.afectacion !== 'GRATUITA' && !visible('valorUnitario') && (
-                  <tr className={`grid grid-cols-1 ${conError && (mostrarErrores || editados.has(`${item.clave}:cantidad`)) ? 'bg-destructive/5' : ''}`}>
+                  <tr className={`grid grid-cols-1 ${mostrarErrorCantidad ? 'bg-destructive/5' : ''}`}>
                     <td colSpan={9} className="block px-2 pb-1.5">
                       <p className="text-[11px] text-amber-700">El valor unitario de una línea onerosa debe ser mayor que cero.</p>
                     </td>
@@ -368,11 +408,11 @@ export const InvoiceItemsGrid = ({
       {/* Resumen de la validación contra el almacén: dice cuántas líneas se
           comprobaron de verdad, para no dar a entender que un producto que no
           está en el inventario también fue validado. */}
-      {revision.errores > 0 && !enEdicion && (mostrarErrores||editados.size>0) && (
-        <p className="text-[11px] font-medium text-destructive">
-          {revision.errores === 1
+      {erroresStock > 0 && (mostrarErrores || editados.size > 0) && (
+        <p role="alert" className="text-[11px] font-medium text-destructive">
+          {erroresStock === 1
             ? 'Hay 1 línea que supera el stock disponible.'
-            : `Hay ${revision.errores} líneas que superan el stock disponible.`}{' '}
+            : `Hay ${erroresStock} líneas que superan el stock disponible.`}{' '}
           La emisión requiere existencias suficientes para las cantidades indicadas.
         </p>
       )}
