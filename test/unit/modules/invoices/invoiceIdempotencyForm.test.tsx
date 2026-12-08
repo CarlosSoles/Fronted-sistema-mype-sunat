@@ -54,6 +54,30 @@ it.each(['pagina'])('%s: al perder la red transfiere exactamente la clave del in
   await waitFor(() => expect(enqueueInvoiceEmission).toHaveBeenCalledTimes(1));
   expect(vi.mocked(enqueueInvoiceEmission).mock.calls[0]).toEqual(vi.mocked(invoicesApi.emitirComprobante).mock.calls[0]);
 });
+
+it.each(['pagina'])('%s: un 5xx guarda el comprobante en la Outbox con la misma clave y avisa', async () => {
+  // El servidor respondió que falló, pero no se sabe si alcanzó a guardar. Se
+  // encola con la misma clave de idempotencia: si ya existía, al sincronizar el
+  // backend devuelve ese comprobante en vez de crear un duplicado.
+  vi.mocked(invoicesApi.emitirComprobante).mockRejectedValue(
+    Object.assign(new Error('Internal Server Error'), { response: { status: 500 } }),
+  );
+  const { emitir } = await montar();
+  emitir();
+  await waitFor(() => expect(enqueueInvoiceEmission).toHaveBeenCalledTimes(1));
+  expect(vi.mocked(enqueueInvoiceEmission).mock.calls[0]).toEqual(vi.mocked(invoicesApi.emitirComprobante).mock.calls[0]);
+  expect(await screen.findByText(/cola local/i)).toBeTruthy();
+});
+
+it.each(['pagina'])('%s: un 4xx no encola, porque reintentarlo no serviría', async () => {
+  vi.mocked(invoicesApi.emitirComprobante).mockRejectedValue(
+    Object.assign(new Error('RUC rechazado'), { response: { status: 400, data: { message: 'RUC rechazado' } } }),
+  );
+  const { emitir } = await montar();
+  emitir();
+  expect(await screen.findByText(/No se pudo emitir el comprobante/)).toBeTruthy();
+  expect(enqueueInvoiceEmission).not.toHaveBeenCalled();
+});
 it.each(['pagina'])('%s: después de un alta exitosa incluso el mismo cuerpo obtiene otra clave', async () => {
   vi.mocked(invoicesApi.emitirComprobante).mockResolvedValue({ numero: 'F001-1', monto_total: 118, lineas: [], avisos: [] } as never);
   const { emitir } = await montar();
