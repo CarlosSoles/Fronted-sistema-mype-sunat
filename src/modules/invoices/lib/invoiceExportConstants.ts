@@ -22,10 +22,6 @@ import { useAuthStore, type ActiveCompany } from '@/stores/authStore';
 export const rucEmisorActual = async (): Promise<string> =>
   (await cargarIdentidadEmisora()).ruc;
 
-/** Razón social del emisor de la sesión. */
-export const razonSocialEmisoraActual = (): string =>
-  (useAuthStore.getState().activeCompany?.razonSocial ?? '').trim();
-
 /**
  * Identidad mínima del emisor para construir un documento.
  *

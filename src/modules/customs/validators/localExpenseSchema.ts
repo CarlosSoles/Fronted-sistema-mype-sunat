@@ -51,5 +51,3 @@ export const localExpenseSchema = z.object({
     path: ['total_amount_pen'],
   }
 );
-
-export type LocalExpenseFormData = z.infer<typeof localExpenseSchema>;

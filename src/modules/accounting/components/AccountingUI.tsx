@@ -4,25 +4,6 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Card, Input } from '@/components/ui';
 import { cn } from 'cn';
-
-/**
- * Piezas de presentación del módulo de Contabilidad.
- *
- * Son solo composición visual: no consultan datos ni cambian reglas. Se usan
- * igual en el resumen, el mayor y la auditoría para que las pantallas del
- * módulo se lean como una sola aplicación.
- */
-
-/**
- * Tamaños compartidos por todas las barras del módulo.
- *
- * Estaban repetidos en cada pantalla y se habían desviado: unas usaban h-8 y
- * otras el h-8 del design system. Ahora el valor se define una sola vez y las
- * pantallas solo lo consumen.
- */
-export const ALTO_CONTROL = 'h-8';
-/** Ancho estándar de un buscador de texto (320 px), fluido en pantallas angostas. */
-export const ANCHO_BUSCADOR = 'w-full sm:w-80';
 /** Espaciado interno de las barras de filtros. */
 export const PADDING_BARRA = 'p-3';
 

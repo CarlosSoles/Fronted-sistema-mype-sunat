@@ -34,12 +34,6 @@ export interface SireProposalResponse {
   proposals: SireProposalDto[];
 }
 
-export interface ImportSireProposalResponse {
-  imported: number;
-  rejected: number;
-  errors: { line: number; reason: string }[];
-}
-
 /** Empresa del selector Multi-RUC (`GET /empresa/listar`). */
 export interface EmpresaResumen {
   id: string;

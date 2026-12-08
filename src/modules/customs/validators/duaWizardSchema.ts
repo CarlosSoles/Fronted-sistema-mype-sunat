@@ -59,6 +59,3 @@ export const duaWizardSchema = z.object({
     path: ['fob_total_usd'],
   }
 );
-
-export type DuaWizardFormData = z.infer<typeof duaWizardSchema>;
-export type DuaWizardItemFormData = z.infer<typeof duaWizardItemSchema>;
