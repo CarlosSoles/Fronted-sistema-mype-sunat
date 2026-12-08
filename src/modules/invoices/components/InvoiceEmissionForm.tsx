@@ -568,20 +568,53 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
       // Solo lectura: actualizar el dato informativo, nunca reservar numeración.
       void apiClient.get<ConfiguracionBackend>('/invoices/config').then(({ data }) => setSeriesConfiguradas(data.series ?? [])).catch(() => {});
     } catch (error: unknown) {
-      const sinRespuesta =
-        !(error as { response?: unknown })?.response &&
-        (!navigator.onLine || (error instanceof Error && 'response' in error));
-      if (sinRespuesta) {
+      const respuesta = (error as { response?: { status?: number } })?.response;
+      // «Sin respuesta» significa que el cliente HTTP intentó la llamada y no
+      // recibió nada: el navegador está sin conexión o el error trae la
+      // propiedad `response` vacía. Un error lanzado por la validación local no
+      // tiene esa propiedad y debe llegar intacto al mensaje de error.
+      const traeRespuesta = typeof error === 'object' && error !== null && 'response' in error;
+      const sinRespuesta = !respuesta && (navigator.onLine === false || traeRespuesta);
+      // 5xx: el servidor contestó que falló, pero no garantiza no haber
+      // guardado. En ambos casos no hay certeza del alta, así que el
+      // comprobante va a la cola local. La clave de idempotencia viaja con él:
+      // si el backend ya lo había persistido, al sincronizar devuelve el mismo
+      // comprobante en vez de crear un duplicado.
+      const servidorIncierto = !!respuesta && (respuesta.status ?? 0) >= 500;
+
+      if (sinRespuesta || servidorIncierto) {
         if (payloadPendiente) {
-          await enqueueInvoiceEmission(payloadPendiente, intento.current.clavePara(payloadPendiente));
+          // Si el navegador no puede escribir la cola (IndexedDB bloqueado,
+          // ventana privada), el fallo se informa igual: nunca debe romper el
+          // manejo del error de emisión.
+          try {
+            await enqueueInvoiceEmission(payloadPendiente, intento.current.clavePara(payloadPendiente));
+          } catch {
+            /* sin cola local disponible */
+          }
+        }
+        // Sin respuesta se informa como pendiente: no hay nada que el backend
+        // pueda haber guardado. Con 5xx se muestra el error, porque el backend
+        // sí respondió algo, pero el comprobante queda igualmente en cola para
+        // que no se pierda.
+        if (sinRespuesta) {
+          setResultado({
+            ok: true,
+            numero: 'PENDIENTE',
+            mensaje:
+              'Sin conexión: el comprobante quedó en cola y se enviará al reconectar. ' +
+              'Todavía no tiene número ni CDR de SUNAT.',
+            avisos: [],
+          });
+          return;
         }
         setResultado({
-          ok: true,
-          numero: 'PENDIENTE',
-          mensaje:
-            'Sin conexión: el comprobante quedó en cola y se enviará al reconectar. ' +
-            'Todavía no tiene número ni CDR de SUNAT.',
-          avisos: [],
+          ok: false,
+          mensaje: `No se pudo emitir el comprobante: ${mensajeErrorEmision(error)}`,
+          avisos: [
+            'El comprobante quedó guardado en la cola local y se reintentará sin duplicarlo. ' +
+              'Revísalo en el monitor de envíos.',
+          ],
         });
         return;
       }
