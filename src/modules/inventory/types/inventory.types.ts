@@ -1,13 +1,3 @@
-export interface InventoryWarehouse {
-  id: string;
-  companyId: string;
-  warehouseCode: string;
-  sunatEstablishmentCode: string;
-  description: string;
-  address?: string | null;
-  isActive: boolean;
-}
-
 export interface ProductSupplierRecord {
   id?: string;
   supplier_id: string;
@@ -45,94 +35,6 @@ export interface ProductVariantRecord {
   price_override?: number | null;
   current_stock?: number;
   is_active?: boolean;
-}
-
-export interface BrandRecord {
-  id: string;
-  code: string;
-  name: string;
-  description?: string | null;
-  is_active: boolean;
-}
-
-export interface ModelRecord {
-  id: string;
-  code: string;
-  name: string;
-  brand_name?: string | null;
-  description?: string | null;
-  is_active: boolean;
-}
-
-export interface CategoryRecord {
-  id: string;
-  code: string;
-  name: string;
-  sunat_code?: string | null;
-  description?: string | null;
-  is_active: boolean;
-}
-
-export interface ManufacturerRecord {
-  id: string;
-  name: string;
-  country_code: string;
-  website?: string | null;
-  contact_info?: string | null;
-  is_active: boolean;
-}
-
-export interface TagRecord {
-  id: string;
-  name: string;
-  color?: string | null;
-}
-
-export interface SunatUnitRecord {
-  code: string;
-  name: string;
-  symbol?: string | null;
-}
-
-export interface SunatExistenceTypeRecord {
-  code: string;
-  name: string;
-  description: string;
-}
-
-export interface InventoryProduct {
-  id: string;
-  companyId: string;
-  sku: string;
-  description: string;
-  origin_type?: 'NACIONAL' | 'IMPORTADO';
-  is_service?: boolean;
-  sunatTypeCode: string;
-  sunatUnitCode: string;
-  minStockAlert: number;
-  brand?: string | null;
-  model?: string | null;
-  category?: string | null;
-  manufacturer?: string | null;
-  country_of_origin?: string | null;
-  tags?: string[];
-  barcode?: string | null;
-  hsCode?: string | null;
-  weightKg?: number | null;
-  volumeM3?: number | null;
-  taxAffectation?: string | null;
-  cost_price?: number | null;
-  sale_price?: number | null;
-  wholesale_price?: number | null;
-  promo_price?: number | null;
-  commission_rate?: number | null;
-  min_price?: number | null;
-  warehouse_location?: string | null;
-  isActive: boolean;
-  attributes?: string[] | null;
-  variants?: ProductVariantRecord[];
-  suppliers?: ProductSupplierRecord[];
-  presentations?: ProductPresentationRecord[];
 }
 
 export interface InventoryBalance {

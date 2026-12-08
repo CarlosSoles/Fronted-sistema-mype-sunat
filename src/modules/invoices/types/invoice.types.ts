@@ -207,15 +207,6 @@ export interface InvoiceListado {
   }[];
 }
 
-/** Página de comprobantes que devuelve `GET /invoices`. */
-export interface PaginaComprobantes {
-  data: InvoiceListado[];
-  total: number;
-  page: number;
-  page_size: number;
-  total_pages: number;
-}
-
 /** Payload de alta del comprobante (POST /invoices). */
 export interface CreateInvoicePayload {
   ruc_emisor: string;

@@ -20,9 +20,6 @@ export interface AuthUser {
   companyTradeName?: string;
 }
 
-// Compatibilidad hacia atrás con componentes previos
-export type UserProfile = AuthUser;
-
 export interface CompanyTenant {
   tenantId: string;
   ruc: string;

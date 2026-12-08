@@ -139,6 +139,3 @@ export const MOTIVOS_ND = [
   { codigo: '11', descripcion: 'Ajustes de operaciones de exportación' },
   { codigo: '12', descripcion: 'Ajustes afectos al IVAP' },
 ] as const;
-
-/** Porcentajes de detracción SPOT disponibles (Catálogo 54). */
-export const DETRACCIONES = [0, 0.04, 0.1, 0.12] as const;
