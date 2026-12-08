@@ -61,6 +61,9 @@ import { extractApiErrorMessage } from '@/lib/apiErrors';
 import { invoicesApi } from '../services/invoicesApi';
 import type { Invoice } from '../types/invoice.types';
 import type { AlertasOperativas } from '../lib/invoiceAlertas';
+// Cola de emisión local: aquí es donde el usuario necesita ver y resolver sus
+// comprobantes pendientes de envío, no en el panel de administración.
+import { OfflineQueueSection } from '@/modules/resilience/components/OfflineQueueSection';
 
 /** Estados que el monitor vigila: todo lo que todavía no terminó. */
 const ESTADOS_EN_VUELO = ['EN_COLA', 'ENVIADO', 'PENDIENTE', 'ERROR_RED'];
@@ -270,6 +273,9 @@ export default function InvoiceMonitorPage() {
 
       {alertas.antiguedad && <InvoiceSendAgeAlert alerta={alertas.antiguedad} />}
       </>) : !error ? <InvoiceWait label="Cargando estado del monitor…" skeleton /> : null}
+
+      {/* Emitidos sin conexión: se ven y se sincronizan desde aquí mismo. */}
+      <OfflineQueueSection />
 
       {alertas && <Card flush className="min-w-0">
         <CardHeader>
