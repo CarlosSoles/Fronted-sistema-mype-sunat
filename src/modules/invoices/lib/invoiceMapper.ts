@@ -24,6 +24,7 @@ import type {
   InvoiceItem,
   Moneda,
 } from '../types/invoice.types';
+import type { MedioPagoVenta } from '../types/invoiceEmision.types';
 import { descripcionMotivoNota } from './invoiceNoteReason';
 
 /** Fila del backend tal como llega por HTTP. */
@@ -67,6 +68,7 @@ export interface ComprobanteBackend {
   } | null;
   hash_cpe?: string | null;
   forma_pago?: 'Contado' | 'Credito' | null;
+  medio_pago?: MedioPagoVenta | null;
   cuotas?: readonly {
     numero: string;
     monto: number;
@@ -101,6 +103,7 @@ export interface ComprobanteDetalleBackend extends ComprobanteBackend {
    * comprobantes anteriores a que el campo existiera.
    */
   forma_pago?: 'Contado' | 'Credito' | null;
+  medio_pago?: MedioPagoVenta | null;
   cuotas?: readonly {
     numero: string;
     monto: number;
@@ -254,6 +257,7 @@ export const aInvoice = (fila: ComprobanteBackend): Invoice => {
     cdrMensaje: fila.cdr_descripcion ?? undefined,
     hashCpe: fila.hash_cpe ?? undefined,
     formaPago: fila.forma_pago ?? null,
+    medioPago: fila.forma_pago === 'Contado' ? (fila.medio_pago ?? null) : null,
     cuotas: fila.cuotas ?? [],
     // El tipo no está en el modelo del front: se añade en la forma extendida.
     tipoComprobante: fila.tipo_comprobante,
@@ -326,6 +330,7 @@ export const aInvoiceDetalle = (fila: ComprobanteDetalleBackend): Invoice => {
     hashCpe: fila.hash_xml ?? undefined,
     // Forma de pago y cronograma reales, leídos del payload UBL enviado.
     formaPago: fila.forma_pago ?? null,
+    medioPago: fila.forma_pago === 'Contado' ? (fila.medio_pago ?? null) : null,
     cuotas: fila.cuotas ?? [],
     // Referencia de la nota al documento que modifica. El modal ya sabía
     // pintarla (`documentoAfectado` + `motivoNota`); lo que faltaba era que el

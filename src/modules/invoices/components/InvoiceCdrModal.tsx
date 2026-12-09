@@ -6,6 +6,7 @@ import { aComprobanteDemo } from '../lib/invoiceApiMapper';
 import { consultarSunatAporta } from '../lib/invoiceBandejaState';
 import { InvoiceForcedResend } from './InvoiceForcedResend';
 import { lecturaRechazo } from '../lib/invoiceResultPresentation';
+import { etiquetaFormaPago } from '../lib/invoicePagoPresentacion';
 /**
  * Modal de auditoría CDR y visor XML del comprobante (M1).
  *
@@ -219,11 +220,7 @@ export const InvoiceCdrModal = ({
             {/* `null` es DESCONOCIDO, no "Contado": los comprobantes emitidos
                 antes de que el backend expusiera la forma de pago no tienen el
                 dato, y afirmar "Contado" sería inventar un dato fiscal. */}
-            {c.formaPago === 'Credito'
-              ? `Crédito (${c.cuotas.length} cuota${c.cuotas.length === 1 ? '' : 's'})`
-              : c.formaPago === 'Contado'
-                ? 'Contado'
-                : 'Forma de pago no registrada'}
+            {etiquetaFormaPago(c.formaPago, c.cuotas.length, c.medioPago, true)}
             {c.documentoAfectado
               ? ` · Afecta ${c.documentoAfectado}${
                   c.motivoNota

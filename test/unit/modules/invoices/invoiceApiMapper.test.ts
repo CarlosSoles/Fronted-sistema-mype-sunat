@@ -97,6 +97,15 @@ describe('invoiceApiMapper', () => {
       'La Factura numero F001-00000007, ha sido aceptada',
     );
   });
+
+  it('conserva medioPago para ventas al contado y lo omite en crédito', () => {
+    const contado = aComprobanteDemo(fila({ forma_pago: 'Contado', medio_pago: 'TRANSFERENCIA' }));
+    expect(contado.formaPago).toBe('Contado');
+    expect(contado.medioPago).toBe('TRANSFERENCIA');
+
+    const credito = aComprobanteDemo(fila({ forma_pago: 'Credito', medio_pago: 'YAPE' }));
+    expect(credito.medioPago).toBeNull();
+  });
 });
 
 describe('aPayloadCreacion', () => {

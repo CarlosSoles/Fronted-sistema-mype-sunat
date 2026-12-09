@@ -7,6 +7,7 @@ import type { ResultadoPresentacion } from '../lib/invoiceResultPresentation';
  * proyecto; ese módulo los re-exporta junto con la fábrica `construir`.
  */
 import type { AfectacionIgv } from '../lib/invoiceCalculations';
+import type { MedioPagoVenta } from '../types/invoiceEmision.types';
 
 /** Tipo de comprobante del Catálogo 01 de SUNAT. */
 export type TipoComprobante = '01' | '03' | '07' | '08' | 'RA' | 'RC';
@@ -135,6 +136,7 @@ export interface ComprobanteDemo {
    * 'Contado' para toda fila, que es una AFIRMACIÓN fiscal que puede ser falsa.
    */
   formaPago: FormaPagoRegistrada;
+  medioPago?: MedioPagoVenta | null;
   /** Cronograma de cuotas (solo si `formaPago` es 'Credito'). */
   cuotas: readonly CuotaDemo[];
   /** Motivo de la nota (solo para tipos 07 y 08). */

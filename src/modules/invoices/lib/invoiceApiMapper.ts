@@ -10,6 +10,7 @@ import type { ResultadoPresentacion } from './invoiceResultPresentation';
 import type { EstadoCdrDemo, ComprobanteDemo, TipoComprobante } from '../data/invoiceDemoSchema';
 import { descripcionCdr } from '../data/invoiceDemoHelpers';
 import type { CreateInvoicePayload, Invoice, InvoiceListado } from '../types/invoice.types';
+import type { MedioPagoVenta } from '../types/invoiceEmision.types';
 
 /** Redondeo a dos decimales, igual que el resto del módulo. */
 const round2 = (valor: number): number => Math.round(valor * 100) / 100;
@@ -81,6 +82,7 @@ interface FilaComprobante {
   comprobanteOrigen?: ComprobanteDemo['comprobanteOrigen'];
   motivoNota?: { codigo: string; descripcion: string };
   formaPago: 'Contado' | 'Credito' | null;
+  medioPago?: MedioPagoVenta | null;
   cuotas: readonly { numero: string; monto: number; vencimiento: string }[];
   hashCpe: string;
 }
@@ -112,6 +114,7 @@ const desdeNormalizado = (item: Invoice): FilaComprobante => ({
   comprobanteOrigen: item.comprobanteOrigen ?? null,
   motivoNota: item.motivoNota,
   formaPago: item.formaPago ?? null,
+  medioPago: item.formaPago === 'Contado' ? (item.medioPago ?? null) : null,
   cuotas: item.cuotas ?? [],
   hashCpe: item.hashCpe ?? '',
 });
@@ -152,6 +155,7 @@ const desdeCrudo = (item: InvoiceListado): FilaComprobante => {
         }
       : null,
     formaPago: item.forma_pago ?? null,
+    medioPago: item.forma_pago === 'Contado' ? (item.medio_pago ?? null) : null,
     cuotas: item.cuotas ?? [],
     hashCpe: item.hash_cpe ?? '',
   };
@@ -199,6 +203,7 @@ export function aComprobanteDemo(item: InvoiceListado | Invoice): ComprobanteDem
     motivoNota: fila.motivoNota,
     tipoOperacion: '0101',
     formaPago: fila.formaPago,
+    medioPago: fila.formaPago === 'Contado' ? (fila.medioPago ?? null) : null,
     cuotas: fila.cuotas,
     cdrDescripcion:
       fila.cdrMensaje ??
@@ -264,6 +269,9 @@ export function aPayloadCreacion(
       tipoMoneda: comprobante.moneda,
       tipoOperacion: comprobante.tipoOperacion,
       formaPago: comprobante.formaPago,
+      ...(comprobante.formaPago === 'Contado' && comprobante.medioPago
+        ? { medioPago: comprobante.medioPago }
+        : {}),
       cliente: {
         tipoDocumento: comprobante.clienteTipoDoc,
         numeroDocumento: comprobante.clienteRuc,

@@ -2,11 +2,7 @@ import { useState } from 'react';
 import { Banknote, CreditCard, Smartphone, CalendarClock } from 'lucide-react';
 import { Button, Input, PageText } from '@/components/ui';
 import { MEDIOS_PAGO_VENTA, type MedioPagoVenta } from '../types/invoiceEmision.types';
-
-const NOMBRES: Record<MedioPagoVenta, string> = {
-  EFECTIVO: 'Efectivo', YAPE: 'Yape', PLIN: 'Plin', TARJETA: 'Tarjeta',
-  TRANSFERENCIA: 'Transferencia', DEPOSITO: 'Depósito', CHEQUE: 'Cheque',
-};
+import { NOMBRES_MEDIO_PAGO } from '../lib/invoicePagoPresentacion';
 const ACCESOS = [
   { medio: 'EFECTIVO', Icono: Banknote },
   { medio: 'YAPE', Icono: Smartphone },
@@ -37,7 +33,7 @@ export function InvoicePaymentPanel({ formaPago, medioPago, creditoHabilitado, p
           <Button key={medio} type="button" variant={formaPago === 'Contado' && medioPago === medio ? 'default' : 'outline'}
             aria-pressed={formaPago === 'Contado' && medioPago === medio}
             className="h-auto min-w-0 flex-col gap-1 py-3" onClick={() => onCambiar('Contado', medio)}>
-            <Icono aria-hidden="true" className="h-4 w-4" />{NOMBRES[medio]}
+            <Icono aria-hidden="true" className="h-4 w-4" />{NOMBRES_MEDIO_PAGO[medio]}
           </Button>
         ))}
         <Button type="button" variant={formaPago === 'Credito' ? 'default' : 'outline'}
@@ -52,7 +48,7 @@ export function InvoicePaymentPanel({ formaPago, medioPago, creditoHabilitado, p
           Medio de pago
           <select aria-label="Medio de pago" className="h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm"
             value={medioPago} onChange={e => onCambiar('Contado', e.target.value as MedioPagoVenta)}>
-            {MEDIOS_PAGO_VENTA.map(medio => <option key={medio} value={medio}>{NOMBRES[medio]}</option>)}
+            {MEDIOS_PAGO_VENTA.map(medio => <option key={medio} value={medio}>{NOMBRES_MEDIO_PAGO[medio]}</option>)}
           </select>
         </label>
       )}

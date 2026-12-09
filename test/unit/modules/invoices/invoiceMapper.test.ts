@@ -422,6 +422,21 @@ describe('forma de pago y cronograma del detalle', () => {
 
     expect(convertida.cuotas).toEqual([]);
   });
+
+  it('conserva medioPago en listado y detalle solo cuando la forma de pago es Contado', () => {
+    const row = aInvoice(fila({ forma_pago: 'Contado', medio_pago: 'YAPE' }));
+    expect(row.formaPago).toBe('Contado');
+    expect(row.medioPago).toBe('YAPE');
+
+    const detContado = aInvoiceDetalle(detalle({ forma_pago: 'Contado', medio_pago: 'TRANSFERENCIA' }));
+    expect(detContado.medioPago).toBe('TRANSFERENCIA');
+
+    const detCredito = aInvoiceDetalle(detalle({ forma_pago: 'Credito', medio_pago: 'YAPE' }));
+    expect(detCredito.medioPago).toBeNull();
+
+    const detLegacy = aInvoiceDetalle(detalle({ forma_pago: 'Contado', medio_pago: null }));
+    expect(detLegacy.medioPago).toBeNull();
+  });
 });
 
 /**
