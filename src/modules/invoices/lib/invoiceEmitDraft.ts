@@ -345,10 +345,12 @@ export const cambiarFormaPago = (
  * esta función no lo adivina. Se conserva lo pactado y se avisa en pantalla;
  * volver a repartir es una acción explícita («Repartir» en el editor de cuotas).
  */
-export const cambiarFechaEmision = (
-  b: BorradorEmision,
+export const cambiarFechaEmision = <
+  T extends Pick<BorradorEmision, 'fecha' | 'cuotas'>,
+>(
+  b: T,
   nuevaFecha: string,
-): BorradorEmision => {
+): T => {
   // Sin cronograma no hay nada que mover; y si la fecha no es válida no se
   // toca el borrador, para no dejar las cuotas apoyadas en una fecha rota.
   if (b.cuotas.length === 0 || !fechaIsoValida(nuevaFecha)) {

@@ -23,7 +23,7 @@ beforeEach(()=>{
  vi.mocked(modulePermissionsApi.mine).mockResolvedValue([{role:'ADMIN',moduleCode:'M1',canView:true,canWrite:true}]);
  vi.mocked(permissionsApi.mine).mockResolvedValue({...serverSnapshot(),actions:actions(false)});
 });
-afterEach(()=>{cleanup();clients.splice(0).forEach(q=>q.clear());vi.resetAllMocks();useAuthStore.setState({user:null,activeCompany:null});});
+afterEach(()=>{cleanup();localStorage.clear();clients.splice(0).forEach(q=>q.clear());vi.resetAllMocks();useAuthStore.setState({user:null,activeCompany:null});});
 it.each(['pagina'])('%s: fecha readonly con explicación, sin modificar el día del borrador',async ()=>{
  const {Wrapper}=wrapper();render(<InvoiceEmissionPage/>,{wrapper:Wrapper});
  const input=screen.getByLabelText('Fecha de emisión') as HTMLInputElement;
@@ -53,11 +53,37 @@ it('una matriz M1 denegada bloquea ADMIN y se conserva el rol exigido por los en
  vi.mocked(permissionsApi.mine).mockResolvedValue({...serverSnapshot(),modules:[{role:'ADMIN',moduleCode:'M1',canView:true,canWrite:false}]});
  const {Wrapper}=wrapper();const h=renderHook(()=>useInvoiceWritePermission(),{wrapper:Wrapper});await waitFor(()=>expect(permissionsApi.mine).toHaveBeenCalled());expect(h.result.current).toBe(false);
 });
-it('reenvío forzado y puente mantienen ADMIN/estado y añaden la acción',async()=>{
- const {Wrapper}=wrapper();render(<><InvoiceForcedResend id="i" incierto/><InvoiceBridgeReprocess id="i" estado="ACEPTADO"/></>,{wrapper:Wrapper});
- fireEvent.change(await screen.findByLabelText('Motivo del reenvío forzado'),{target:{value:'Decisión registrada'}});
- fireEvent.click(screen.getByRole('checkbox',{name:/Confirmo explícitamente/}));
- await waitFor(()=>expect(permissionsApi.mine).toHaveBeenCalled());
- expect((screen.getByRole('button',{name:'Autorizar reenvío forzado'}) as HTMLButtonElement).disabled).toBe(true);
- expect((screen.getByRole('button',{name:'Reprocesar puente'}) as HTMLButtonElement).disabled).toBe(true);
-});
+ it('reenvío forzado y puente mantienen ADMIN/estado y añaden la acción',async()=>{
+  const {Wrapper}=wrapper();render(<><InvoiceForcedResend id="i" incierto/><InvoiceBridgeReprocess id="i" estado="ACEPTADO"/></>,{wrapper:Wrapper});
+  fireEvent.change(await screen.findByLabelText('Motivo del reenvío forzado'),{target:{value:'Decisión registrada'}});
+  fireEvent.click(screen.getByRole('checkbox',{name:/Confirmo explícitamente/}));
+  await waitFor(()=>expect(permissionsApi.mine).toHaveBeenCalled());
+  expect((screen.getByRole('button',{name:'Autorizar reenvío forzado'}) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole('button',{name:'Reprocesar puente'}) as HTMLButtonElement).disabled).toBe(true);
+ });
+ it('retomar un borrador local sin permiso de fecha conserva el día de hoy en Lima y mantiene solo lectura visual',async()=>{
+  useAuthStore.setState({user:{id:'op',email:'op@example.invalid',role:'OPERADOR_FACTURACION',companyId:'empresa'},activeCompany:{tenantId:'empresa',ruc:'20601012341',razonSocial:'EMPRESA'}});
+  vi.mocked(modulePermissionsApi.mine).mockResolvedValue([{role:'OPERADOR_FACTURACION',moduleCode:'M1',canView:true,canWrite:true}]);
+  vi.mocked(permissionsApi.mine).mockResolvedValue({...serverSnapshot(),role:{code:'OPERADOR_FACTURACION',name:'Operador',isSystem:true},actions:[{role:'OPERADOR_FACTURACION',actionCode:'INVOICE_EDIT_ISSUE_DATE',allowed:false,available:true}]});
+  localStorage.setItem('m1:emision:v1:empresa:op',JSON.stringify({
+   version:1,
+   savedAt:'2020-01-01T12:00:00Z',
+   data:{
+    tipo:'01',serie:'F001',fecha:'2020-01-01',almacen:'ALM01',
+    clienteDoc:'20100070970',clienteRazonSocial:'CLIENTE S.A.C.',clienteDireccion:'JR LIMA 1',clienteSeleccionado:null,
+    items:[{clave:'1',codigo:'P1',descripcion:'Prod',unidad:'NIU',cantidad:1,valorUnitario:100,afectacion:'GRAVADA',descuento:null}],
+    descuentoGlobal:null,formaPago:'Contado',medioPago:'YAPE',cuotas:[],
+    agenteRetencion:false,correccionRetencion:false,medioPagoDetraccion:'',nota:{documentoAfectado:'',tipoDocumentoAfectado:'0101',motivoCodigo:'01',motivoDescripcion:''},
+   },
+  }));
+  const {Wrapper}=wrapper();render(<InvoiceEmissionPage/>,{wrapper:Wrapper});
+  const input=screen.getByLabelText('Fecha de emisión') as HTMLInputElement;
+  await screen.findByText(/La fecha de emisión es de solo lectura/);
+  const hoy=input.value;
+  expect(hoy).not.toBe('2020-01-01');
+  expect(input.readOnly).toBe(true);
+  expect(input.className).toContain('cursor-not-allowed');
+  fireEvent.click(await screen.findByRole('button',{name:'Retomar borrador'}));
+  await waitFor(()=>expect(screen.queryByRole('button',{name:'Retomar borrador'})).toBeNull());
+  expect((screen.getByLabelText('Fecha de emisión') as HTMLInputElement).value).toBe(hoy);
+ });
