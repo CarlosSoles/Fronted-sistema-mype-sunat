@@ -296,7 +296,7 @@
       ],
       "parentCode": null,
       "sourceLine": 211,
-      "reservedAdmin": false
+      "reservedAdmin": true
     },
     {
       "code": "MENU_INVOICES_CONFIGURACION_PRECIOS",
@@ -307,7 +307,7 @@
       ],
       "parentCode": "MENU_INVOICES_CONFIGURACION",
       "sourceLine": 217,
-      "reservedAdmin": false
+      "reservedAdmin": true
     },
     {
       "code": "MENU_USUARIOS_ALMACENES",

@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '@/stores/authStore';
 import { apiClient } from '@/lib/axios';
+import { normalizeRoleCode } from '@/modules/auth/lib/roleCode';
 /** Administración reservada: la lista viene de un endpoint ADMIN. */
 export function ConfigurationHub() {
   const user = useAuthStore(s => s.user); const company = useAuthStore(s => s.activeCompany?.tenantId);
-  const allowed = user?.role === 'ADMIN';
+  const allowed = normalizeRoleCode(user?.role ?? '') === 'ADMIN';
   const query = useQuery({ queryKey: ['configuration-links', company, user?.id], enabled: allowed, retry: false,
     queryFn: async () => { const data = (await apiClient.get<Array<{ label: string; path: string }>>('/configuration/links')).data; if (!Array.isArray(data) || data.some(link => typeof link.label !== 'string' || typeof link.path !== 'string' || !link.path.startsWith('/') || link.path.startsWith('//'))) throw Error('Catálogo de configuración inválido'); return data; } });
   if (!allowed) return null;

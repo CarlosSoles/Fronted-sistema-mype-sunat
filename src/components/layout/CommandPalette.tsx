@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Search, CornerDownLeft } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui';
 import { useServerPermissions } from '@/modules/auth/hooks/useServerPermissions';
+import { normalizeRoleCode } from '@/modules/auth/lib/roleCode';
 import { NAV_ITEMS } from './Sidebar';
 
 interface Comando { title: string; section: string; path: string }
@@ -14,18 +15,19 @@ export function CommandPalette() {
   const inputRef = useRef<HTMLInputElement>(null);
   const listaRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  const permissions=useServerPermissions();
+  const { canNavigate, snapshot } = useServerPermissions();
+  const esAdmin = normalizeRoleCode(snapshot?.role?.code ?? '') === 'ADMIN';
 
   const comandos = useMemo<Comando[]>(() => {
     return NAV_ITEMS
-      .filter((item) => permissions.canNavigate(item.path))
+      .filter((item) => (!item.adminOnly || esAdmin) && canNavigate(item.path))
       .flatMap((item) => {
         if (!item.subItems?.length) return [{ title: item.title, section: item.title, path: item.path }];
         return item.subItems
-          .filter((sub) => permissions.canNavigate(sub.path))
+          .filter((sub) => (!sub.adminOnly || esAdmin) && canNavigate(sub.path))
           .map((sub) => ({ title: sub.title, section: item.title, path: sub.path }));
       });
-  }, [permissions.canNavigate]);
+  }, [esAdmin, canNavigate]);
 
   const filtrados = useMemo(() => {
     const q = busqueda.trim().toLowerCase();
