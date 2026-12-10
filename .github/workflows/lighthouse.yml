@@ -16,14 +16,12 @@ concurrency:
   group: lighthouse-${{ github.ref }}
   cancel-in-progress: true
 
-permissions:
-  contents: read
-  checks: read
-
 jobs:
   nocturno:
     name: Auditar syncsunat.tech
     if: github.event_name != 'pull_request'
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -41,6 +39,9 @@ jobs:
   preview:
     name: Auditar el preview del PR
     if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      checks: read
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
