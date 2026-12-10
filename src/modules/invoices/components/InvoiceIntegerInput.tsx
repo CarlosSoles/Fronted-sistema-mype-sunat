@@ -1,34 +1,38 @@
-import { useEffect, useRef, type InputHTMLAttributes } from 'react';
+import { useEffect, useRef, useState, type InputHTMLAttributes } from 'react';
 
 interface Props extends Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'type'> {
   value: number;
   onValue: (value: number) => void;
 }
 
-/** Cantidades enteras: descarta la fracción sin concatenar sus dígitos. */
+/** Cantidades enteras: descarta la fracción sin concatenar sus dígitos, y lo avisa. */
 export function InvoiceIntegerInput({ value, onValue, onKeyDown, onBlur, onFocus, onPaste, onPointerDown, ...props }: Props) {
   const fraccion = useRef(false);
+  const [fraccionDescartada, setFraccionDescartada] = useState(false);
   const visible = Number.isSafeInteger(Math.trunc(value)) ? String(Math.trunc(value)) : '';
   useEffect(() => {
     // Una precarga o un borrador antiguo tampoco puede ocultar una fracción
     // en el estado mientras el control muestra un entero.
-    if (Number.isFinite(value) && !Number.isInteger(value) && Number.isSafeInteger(Math.trunc(value))) onValue(Math.max(0, Math.trunc(value)));
+    if (Number.isFinite(value) && !Number.isInteger(value) && Number.isSafeInteger(Math.trunc(value))) { setFraccionDescartada(true); onValue(Math.max(0, Math.trunc(value))); }
   }, [value, onValue]);
   const aceptar = (input: HTMLInputElement, texto: string) => {
     const entero = texto.split(/[.,]/, 1)[0];
+    if (/[.,]/.test(texto)) setFraccionDescartada(true);
     if (!/^\d*$/.test(entero) || (entero !== '' && !Number.isSafeInteger(Number(entero)))) {
       input.value = visible;
       return;
     }
+    if (!/[.,]/.test(texto)) setFraccionDescartada(false);
     const siguiente = entero === '' ? NaN : Number(entero);
     input.value = entero === '' ? '' : String(siguiente);
     onValue(siguiente);
   };
-  return <input {...props} type="number" inputMode="numeric" min={props.min ?? 0} step="1" value={visible}
+  return <>
+    <input {...props} type="number" inputMode="numeric" min={props.min ?? 0} step="1" value={visible}
     onKeyDown={e => {
       onKeyDown?.(e);
       if (e.defaultPrevented) return;
-      if (!e.ctrlKey && !e.metaKey && ['.', ','].includes(e.key)) { fraccion.current = true; e.preventDefault(); return; }
+      if (!e.ctrlKey && !e.metaKey && ['.', ','].includes(e.key)) { fraccion.current = true; setFraccionDescartada(true); e.preventDefault(); return; }
       if (e.ctrlKey || e.metaKey || ['Backspace', 'Delete', 'ArrowUp', 'ArrowDown'].includes(e.key)) fraccion.current = false;
       if (!e.ctrlKey && !e.metaKey && (['-', '+', 'e', 'E'].includes(e.key) || (fraccion.current && /^\d$/.test(e.key)))) e.preventDefault();
     }}
@@ -41,7 +45,7 @@ export function InvoiceIntegerInput({ value, onValue, onKeyDown, onBlur, onFocus
       e.preventDefault();
       aceptar(e.currentTarget, texto);
     }}
-    onFocus={e => { fraccion.current = false; onFocus?.(e); }}
+    onFocus={e => { fraccion.current = false; setFraccionDescartada(false); onFocus?.(e); }}
     onPointerDown={e => { fraccion.current = false; onPointerDown?.(e); }}
     onChange={e => aceptar(e.currentTarget, e.currentTarget.value)}
     onBlur={e => {
@@ -53,5 +57,7 @@ export function InvoiceIntegerInput({ value, onValue, onKeyDown, onBlur, onFocus
       e.currentTarget.value = String(siguiente);
       onValue(siguiente);
       onBlur?.(e);
-    }} />;
+    }} />
+    {fraccionDescartada && <p role="alert" className="mt-0.5 text-left text-[11px] leading-tight text-destructive">La cantidad debe ser un número entero; se descartó la fracción ingresada.</p>}
+  </>;
 }

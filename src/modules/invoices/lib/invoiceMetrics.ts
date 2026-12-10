@@ -12,7 +12,7 @@ import { clasificarBandeja } from './invoiceBandejaState';
  *    SUMAN, igual que las Facturas (01) y Boletas (03).
  *  - Los Resúmenes (RA/RC) no se agregan aquí: son comunicaciones, no ventas.
  */
-import { igvDesdeBase, round2 } from '../lib/invoiceCalculations';
+import { round2 } from '../lib/invoiceCalculations';
 import type { ComprobanteDemo } from '../data/invoiceDemoSchema';
 
 /** Métricas agregadas que alimentan las tarjetas superiores. */
@@ -125,6 +125,3 @@ export const calcularResumenFiscal = (
     netoTotalCobrar,
   };
 };
-
-/** Comprueba que el IGV mostrado coincide con el 18% de la base. */
-export const igvEsperado = (base: number): number => igvDesdeBase(base);

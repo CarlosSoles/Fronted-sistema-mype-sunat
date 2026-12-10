@@ -19,7 +19,13 @@ import { CheckCircle2, Flame, RefreshCw, Zap } from 'lucide-react';
 
 export default function ResilienceDashboardPage() {
   const { data: metrics, refetch, isRefetching } = useResilienceMetrics();
-  const { isChaosActive, isPending, isError, toggle } = useChaosToggle();
+  const { isChaosActive, isPending, isError, toggle, deactivate } =
+    useChaosToggle();
+
+  // El estado local se pierde al recargar la página, pero la caída sigue activa
+  // en el servidor. Cuando las métricas ya lo dicen, mandan ellas: así el botón
+  // no miente y se puede desactivar aunque se haya recargado.
+  const caosActivo = metrics?.chaosActive ?? isChaosActive;
 
   return (
     <Page>
@@ -65,16 +71,22 @@ export default function ResilienceDashboardPage() {
               <PageText variant="label">Simular Caída 500 SUNAT</PageText>
               <PageText variant="caption">Fuerza estado OPEN en Circuit Breaker</PageText>
               <Button
-                variant={isChaosActive ? 'destructive' : 'default'}
+                variant={caosActivo ? 'destructive' : 'default'}
                 size="sm"
-                onClick={toggle}
+                onClick={caosActivo ? deactivate : toggle}
                 disabled={isPending}
               >
-                {isChaosActive ? 'Desactivar caos' : 'Activar caída 500'}
+                {caosActivo ? 'Desactivar caos' : 'Activar caída 500'}
               </Button>
-              <Badge variant={isChaosActive ? 'destructive' : 'secondary'}>
-                {isChaosActive ? 'Caos activo' : 'Inactivo'}
+              <Badge variant={caosActivo ? 'destructive' : 'secondary'}>
+                {caosActivo ? 'Caos activo' : 'Inactivo'}
               </Badge>
+              {caosActivo && (
+                <PageText variant="caption">
+                  La caída está activa en el servidor: toda emisión fallará y
+                  quedará retenida hasta desactivarla.
+                </PageText>
+              )}
               {isError && (
                 <PageText variant="caption">
                   No se pudo contactar al backend de resiliencia. Verifica que
@@ -119,6 +131,33 @@ export default function ResilienceDashboardPage() {
           </CardContent>
         </Card>
       </PageGrid>
+
+      {/* Tiempos medidos por el propio circuito (antes llegaban siempre en null) */}
+      {(metrics?.mttdSeconds != null || metrics?.mttrSeconds != null) && (
+        <PageGrid columns={2}>
+          <Card>
+            <CardContent>
+              <PageText variant="caption">
+                MTTD · detección
+                <PageText as="span" variant="metric">
+                  {metrics?.mttdSeconds != null ? `${metrics.mttdSeconds} s` : '—'}
+                </PageText>
+              </PageText>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent>
+              <PageText variant="caption">
+                MTTR · recuperación
+                <PageText as="span" variant="metric">
+                  {metrics?.mttrSeconds != null ? `${metrics.mttrSeconds} s` : '—'}
+                </PageText>
+              </PageText>
+            </CardContent>
+          </Card>
+        </PageGrid>
+      )}
 
       {/* [TA-27] Cola offline de comprobantes con IndexedDB */}
       <OfflineQueueSection />

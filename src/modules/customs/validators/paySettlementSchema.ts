@@ -12,5 +12,3 @@ export const paySettlementSchema = z.object({
   paid_at: z.string().min(1, 'La fecha y hora de la cancelación bancaria es requerida'),
   voucher_storage_url: z.string().url('URL no válida').optional().or(z.literal('')),
 });
-
-export type PaySettlementFormData = z.infer<typeof paySettlementSchema>;

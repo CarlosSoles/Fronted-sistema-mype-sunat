@@ -30,16 +30,6 @@ import type {
   ResultadoEmisionBackend,
 } from '../types/invoiceEmision.types';
 
-/** Filtros que acepta el listado del backend (TA-29). */
-export interface ListadoParams {
-  estado?: string;
-  tipo?: string;
-  serie?: string;
-  desde?: string;
-  hasta?: string;
-  page_size?: number;
-}
-
 /** Filtros que acepta el listado (el backend ya los soporta). */
 export interface FiltrosInvoices {
   en_dlq?: string;

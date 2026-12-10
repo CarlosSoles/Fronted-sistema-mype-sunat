@@ -13,17 +13,3 @@ export const TASA_IGV = 0.18;
 export const IMPORTE_EJEMPLO = 118;
 /** Costo con el que arranca el simulador (independiente del precio de venta). */
 export const COSTO_EJEMPLO = 70;
-
-/** Fecha y hora legibles para la auditoría de reglas (dd/mm/aaaa hh:mm). */
-export const formatearFechaHora = (valor?: string | null): string => {
-  if (!valor) return '';
-  const fecha = new Date(valor);
-  if (Number.isNaN(fecha.getTime())) return '';
-  return fecha.toLocaleString('es-PE', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};

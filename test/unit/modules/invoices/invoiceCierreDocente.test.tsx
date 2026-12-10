@@ -5,12 +5,15 @@ import { PartnerFormDialog } from '@/modules/customs/components/PartnerFormDialo
 import { InventoryProductSearchSelect } from '@/modules/invoices/components/InventoryProductSearchSelect';
 import { useInvoiceKeyboard } from '@/modules/invoices/components/useInvoiceKeyboard';
 afterEach(cleanup);
-it('6G alta conserva bloqueo previo y asocia errores/foco sin cambiar reglas ni enviar', async () => {
+it('6G alta muestra errores y bloquea tras intentar guardar sin cambiar reglas ni enviar', async () => {
  render(<QueryClientProvider client={new QueryClient()}><PartnerFormDialog onClose={vi.fn()} initialRole="CLIENTE" /></QueryClientProvider>);
  const numero = screen.getByLabelText('Número'), nombre = screen.getByLabelText('Razón social');
+ await waitFor(() => expect(document.activeElement).toBe(numero));
+ expect(numero.getAttribute('aria-invalid')).toBe('false');
+ expect(nombre.getAttribute('aria-describedby')).toBeNull();
+ fireEvent.click(screen.getByRole('button', { name: 'Guardar tercero' }));
  expect(numero.getAttribute('aria-invalid')).toBe('true'); expect(nombre.getAttribute('aria-describedby')).toBe('partner-nombre-error');
  expect((screen.getByRole('button', { name: 'Guardar tercero' }) as HTMLButtonElement).disabled).toBe(true);
- await waitFor(() => expect(document.activeElement).toBe(numero));
  fireEvent.change(screen.getByLabelText('Tipo de documento'), { target: { value: '1' } });
  fireEvent.change(numero, { target: { value: '12345678' } }); fireEvent.change(nombre, { target: { value: 'Cliente' } });
  expect((screen.getByRole('button', { name: 'Guardar tercero' }) as HTMLButtonElement).disabled).toBe(false);

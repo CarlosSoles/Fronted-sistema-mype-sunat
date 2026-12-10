@@ -1,4 +1,5 @@
-import { errorConfiguracionFiscal } from '../lib/invoiceConfigurationValidation';
+import { errorConfiguracionFiscal, errorRucEmisor } from '../lib/invoiceConfigurationValidation';
+import { InlineInvoiceError } from './InvoiceFormFeedback';
 import { useState } from 'react';
 import { Alert, AlertDescription, Badge, Button, Card, PageField, PageText } from '@/components/ui';
 import type { ConfiguracionBackend, ConfiguracionInput, EntornoFiscal, PerfilComercial } from '../hooks/useInvoiceConfig';
@@ -25,6 +26,7 @@ export const InvoiceIssuerConfigForm = ({ config, ruc, guardar }: {
 }) => {
   const rucConfigurado = config.origen_ruc === 'issuer_config' ? config.ruc ?? '' : '';
   const [rucEmisor, setRucEmisor] = useState(rucConfigurado);
+  const [rucTocado, setRucTocado] = useState(false);
   const [entorno, setEntorno] = useState(config.entorno ?? '');
   const [perfilComercial, setPerfilComercial] = useState<PerfilComercial | ''>(config.perfil_comercial ?? '');
   const [fiscal, setFiscal] = useState({
@@ -44,11 +46,15 @@ export const InvoiceIssuerConfigForm = ({ config, ruc, guardar }: {
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState('');
   const [guardado, setGuardado] = useState(false);
+  const errorRuc = rucTocado ? errorRucEmisor(rucEmisor) : undefined;
   const guardarCambios = async (event: React.FormEvent) => {
     event.preventDefault();
-    setError(''); setGuardado(false); setEnviando(true);
+    setError(''); setGuardado(false);
+    setRucTocado(true);
+    const problemaRuc = errorRucEmisor(rucEmisor);
+    if (problemaRuc) return;
+    setEnviando(true);
     try {
-      if (rucEmisor !== '' && !/^[0-9]{11}$/.test(rucEmisor)) throw new Error('El RUC emisor debe tener exactamente 11 dígitos o quedar vacío para limpiar.');
       const problema = errorConfiguracionFiscal(fiscal);
       if (problema) throw new Error(problema);
       const input: ConfiguracionInput = {};
@@ -72,7 +78,7 @@ export const InvoiceIssuerConfigForm = ({ config, ruc, guardar }: {
     } catch (e) { setError(invoiceConfigError(e)); }
     finally { setEnviando(false); }
   };
-  return <form onSubmit={guardarCambios} className="grid gap-4">
+  return <form noValidate onSubmit={guardarCambios} className="grid gap-4">
     <p>Ambiente efectivo: {config.entorno === 'MOCK' ? 'SIMULADO (pruebas)' : config.entorno}</p>
     <p>Origen efectivo: {origen(config.origen_efectivo)}</p>
     <p>Origen SOL: {origen(config.origen_sol)}</p>
@@ -80,7 +86,23 @@ export const InvoiceIssuerConfigForm = ({ config, ruc, guardar }: {
     <p>RUC efectivo: {(config.ruc ?? ruc) || 'Sin configurar'}</p>
     <p>Origen del RUC efectivo: {config.origen_ruc === 'issuer_config' ? 'Configuración del emisor M1' : config.origen_ruc === 'company' ? 'RUC de la empresa' : 'Sin información'}</p>
     <fieldset disabled={enviando} className="grid gap-4">
-      <PageField label="RUC emisor (M1)" htmlFor="cfg-ruc"><input id="cfg-ruc" className={clase} inputMode="numeric" pattern="[0-9]{11}" maxLength={11} value={rucEmisor} onChange={e => setRucEmisor(e.target.value)} /><p>11 dígitos exactos. Vacío elimina la configuración específica y utiliza el RUC de la empresa; no cambia el RUC de la sesión.</p></PageField>
+      <PageField label="RUC emisor (M1)" htmlFor="cfg-ruc">
+        <input
+          id="cfg-ruc"
+          className={clase}
+          inputMode="numeric"
+          aria-invalid={Boolean(errorRuc)}
+          aria-describedby={errorRuc ? 'cfg-ruc-error' : undefined}
+          value={rucEmisor}
+          onChange={e => {
+            setRucTocado(true);
+            setRucEmisor(e.target.value);
+          }}
+          onBlur={() => setRucTocado(true)}
+        />
+        <InlineInvoiceError id="cfg-ruc-error" mensaje={errorRuc} />
+        <p>11 dígitos exactos. Vacío elimina la configuración específica y utiliza el RUC de la empresa; no cambia el RUC de la sesión.</p>
+      </PageField>
       <PageField label="Ambiente" htmlFor="cfg-entorno"><select id="cfg-entorno" className={clase} value={entorno} onChange={(e) => setEntorno(e.target.value)}>
         <option value="" disabled>Sin configurar</option><option value="MOCK">SIMULADO (pruebas)</option><option value="BETA">BETA (pruebas)</option><option value="PRODUCCION">PRODUCCIÓN</option>
       </select></PageField>
@@ -188,7 +210,7 @@ export const InvoiceIssuerConfigForm = ({ config, ruc, guardar }: {
         </PageField>
       </Card>
       <p>Deje vacíos los campos que desea conservar. Al configurar SOL o certificado por primera vez, complete ambos campos del grupo.</p>
-      <Button type="submit">{enviando ? 'Guardando…' : 'Guardar configuración'}</Button>
+      <Button type="submit" disabled={enviando || Boolean(errorRuc)}>{enviando ? 'Guardando…' : 'Guardar configuración'}</Button>
     </fieldset>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
     {guardado && <p role="status">Configuración guardada.</p>}

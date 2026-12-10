@@ -360,17 +360,6 @@ export const aPaginaInvoices = (
   totalPages: numero(pagina.total_pages) || 1,
 });
 
-/** Los estados del backend son los del enum de Prisma, no los del front. */
-export type EstadoBackend =
-  | 'PENDIENTE'
-  | 'EN_COLA'
-  | 'ENVIADO'
-  | 'ACEPTADO'
-  | 'OBSERVADO'
-  | 'RECHAZADO'
-  | 'ERROR_RED'
-  | 'ANULADO';
-
 /** Ítem del front tal como se envía al backend. */
 export interface ItemPayload {
   descripcion: string;
