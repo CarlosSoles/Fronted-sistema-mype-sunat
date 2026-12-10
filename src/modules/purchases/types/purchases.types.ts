@@ -16,6 +16,8 @@ export interface CreatePurchasePayload {
   issueDate: string;
   warehouseCode?: string;
   currencyCode?: string;
+  /** Los costos unitarios del comprobante ya incluyen IGV (18 %). */
+  pricesIncludeIgv?: boolean;
   responsible?: string;
   notes?: string;
   shipmentId?: string;
@@ -76,5 +78,7 @@ export interface PayPurchasePayload {
   paymentDate?: string;
   paymentMethod?: string;
   bankName?: string;
+  /** Cuenta de tesorería (caja/banco) que se usa en el asiento del pago. */
+  treasuryAccountId?: string;
 }
 

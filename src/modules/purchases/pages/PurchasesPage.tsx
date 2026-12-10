@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { accountingApi } from '@/modules/accounting/services/accountingApi';
 import {
   Badge,
   Button,
@@ -85,6 +86,8 @@ export default function PurchasesPage() {
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('TRANSFERENCIA');
   const [paymentBank, setPaymentBank] = useState('');
+  /** Cuenta de tesorería (caja o banco) que se usa en el asiento del pago. */
+  const [paymentTreasuryAccountId, setPaymentTreasuryAccountId] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Filtros
@@ -98,12 +101,14 @@ export default function PurchasesPage() {
   });
 
   // Mutación de Pago
+  const tesoreria = useQuery({ queryKey: ['treasury-accounts'], queryFn: accountingApi.getTreasuryAccounts });
   const paymentMutation = useMutation({
     mutationFn: () =>
       purchasesApi.payPurchase(paymentPurchase!.id, {
         amount: paymentAmount ? Number(paymentAmount) : undefined,
         paymentMethod,
         bankName: paymentMethod === 'EFECTIVO' ? undefined : paymentBank || undefined,
+        treasuryAccountId: paymentTreasuryAccountId || undefined,
       }),
     onSuccess: async () => {
       setPaymentPurchase(null);
@@ -133,6 +138,7 @@ export default function PurchasesPage() {
     setPaymentPurchase(p);
     setPaymentMethod('TRANSFERENCIA');
     setPaymentBank('');
+    setPaymentTreasuryAccountId('');
     const saldo = p.pendingAmount ?? p.totalAmount - (p.paidAmount ?? 0);
     setPaymentAmount(String(saldo > 0 ? saldo.toFixed(2) : ''));
     setErrorMessage(null);
@@ -506,9 +512,32 @@ export default function PurchasesPage() {
                 />
               </div>
             )}
+            <div className="space-y-1">
+              <label htmlFor="purchase-pay-treasury" className="font-medium text-foreground">
+                Cuenta de tesorería (caja o banco)
+              </label>
+              <select
+                id="purchase-pay-treasury"
+                value={paymentTreasuryAccountId}
+                onChange={(e) => setPaymentTreasuryAccountId(e.target.value)}
+                className="h-8 w-full rounded-md border border-input bg-background px-3 text-xs"
+              >
+                <option value="">Usar la cuenta de la regla PAGO</option>
+                {(tesoreria.data ?? []).filter((cuenta) => cuenta.isActive).map((cuenta) => (
+                  <option key={cuenta.id} value={cuenta.id}>
+                    {cuenta.code} · {cuenta.name}
+                  </option>
+                ))}
+              </select>
+              {(tesoreria.data ?? []).length === 0 ? (
+                <p className="text-[11px] text-muted-foreground">
+                  Aún no hay cuentas de tesorería. Créelas en Contabilidad → Plan de cuentas.
+                </p>
+              ) : null}
+            </div>
             <p className="text-[11px] text-muted-foreground bg-muted/40 p-2 rounded border">
-              Este abono genera un egreso en tesorería y registra el asiento contable de cancelación
-              421 (Cuentas por pagar) vs 104 (Bancos) o 101 (Caja).
+              Este abono genera un egreso en tesorería y registra el asiento de cancelación
+              42 (Cuentas por pagar) contra la cuenta elegida (104 Bancos o 101 Caja).
             </p>
           </div>
 
