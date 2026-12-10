@@ -137,7 +137,7 @@ export const NAV_ITEMS: NavItem[] = [
         title: 'Configuración',
         path: '/invoices/configuracion',
         icon: Settings,
-
+        adminOnly: true,
       },
     ],
   },
@@ -325,9 +325,10 @@ export const Sidebar = () => {
   const terminoMenu = menuQuery.trim().toLowerCase();
   const filteredNavItems = visibleNavItems.flatMap((item) => {
     if (!terminoMenu) return [item];
+    const visibles = subItemsVisibles(item);
     const coincidePadre = `${item.title} ${item.path}`.toLowerCase().includes(terminoMenu);
-    const subItems = item.subItems?.filter((sub) => `${sub.title} ${sub.path}`.toLowerCase().includes(terminoMenu));
-    if (coincidePadre || subItems?.length) return [{ ...item, subItems: coincidePadre ? item.subItems : subItems }];
+    const subItems = visibles.filter((sub) => `${sub.title} ${sub.path}`.toLowerCase().includes(terminoMenu));
+    if (coincidePadre || subItems.length) return [{ ...item, subItems: coincidePadre ? visibles : subItems }];
     return [];
   });
 

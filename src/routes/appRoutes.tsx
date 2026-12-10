@@ -235,13 +235,13 @@ export const AppRoutes = () => {
             <Route
               path="/invoices/configuracion"
               element={
-                <RoleProtectedRoute >
+                <RoleProtectedRoute roles={['ADMIN']}>
                   <InvoiceSettingsPage />
                 </RoleProtectedRoute>
               }
             />
 
-            <Route path="/invoices/configuracion/precios" element={<RoleProtectedRoute ><InvoicePricesPage /></RoleProtectedRoute>} />
+            <Route path="/invoices/configuracion/precios" element={<RoleProtectedRoute roles={['ADMIN']}><InvoicePricesPage /></RoleProtectedRoute>} />
             <Route path="/usuarios/almacenes" element={<RoleProtectedRoute ><UserWarehousesPage /></RoleProtectedRoute>} />
             <Route path="/usuarios/permisos" element={<RoleProtectedRoute ><RolePermissionsPage /></RoleProtectedRoute>} />
             {/* Solo el administrador puede simular caídas del servicio externo. */}

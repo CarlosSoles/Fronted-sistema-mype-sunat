@@ -9,8 +9,12 @@ import { InvoiceWait } from '../components/InvoiceWait';
 import { PeriodInput } from '@/components/common/PeriodInput';
 import { invoicesApi } from '../services/invoicesApi';
 import { periodoActual } from '../lib/invoiceMetricsPeriodo';
+import { useAuthStore } from '@/stores/authStore';
+import { normalizeRoleCode } from '@/modules/auth/lib/roleCode';
 const money = (n: number) => `S/ ${n.toLocaleString('es-PE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export default function InvoicesDashboardPage() {
+ const role = useAuthStore((s) => s.user?.role);
+ const esAdmin = normalizeRoleCode(role ?? '') === 'ADMIN';
  const [period,setPeriod]=useState(periodoActual);
  const metricas=useQuery({queryKey:['invoices-dashboard-metrics',period],queryFn:()=>invoicesApi.getMetrics(period)});
  const alertas=useQuery({queryKey:['invoices-dashboard-alertas'],queryFn:()=>invoicesApi.getAlertas()});
@@ -42,7 +46,7 @@ export default function InvoicesDashboardPage() {
   </div>}
   <p className="text-xs text-muted-foreground">La bandeja abre con el periodo y el estado visibles. La vista enlazada incluye las notas para conservar el alcance de estas cifras; puede quitar ese filtro.</p>
   <nav aria-label="Accesos de facturación" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{[
-   ['Emitir comprobante','/invoices/emision'],['Facturas y boletas','/invoices/facturas'],['Monitor de envíos y Constancia de Recepción (CDR)','/invoices/monitor'],['Notas de crédito y débito','/invoices/notas'],['Anulación y resúmenes','/invoices/bajas'],['Configuración','/invoices/configuracion'],
+   ['Emitir comprobante','/invoices/emision'],['Facturas y boletas','/invoices/facturas'],['Monitor de envíos y Constancia de Recepción (CDR)','/invoices/monitor'],['Notas de crédito y débito','/invoices/notas'],['Anulación y resúmenes','/invoices/bajas'],...(esAdmin?[['Configuración','/invoices/configuracion']]:[]),
   ].map(([title,to])=><Link key={to} to={to} className="rounded-lg border bg-card p-4 text-sm font-semibold hover:bg-muted/40">{title}</Link>)}</nav>
  </Page>;
 }

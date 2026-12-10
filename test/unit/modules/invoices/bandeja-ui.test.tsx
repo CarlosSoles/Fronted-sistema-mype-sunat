@@ -17,6 +17,7 @@ import {InvoiceStatusBadge} from '@/modules/invoices/components/InvoiceStatusBad
 import {InvoiceKpiCards} from '@/modules/invoices/components/InvoiceKpiCards';
 import {InvoiceTableRow} from '@/modules/invoices/components/InvoiceTableRow';
 import {InvoiceCdrModal} from '@/modules/invoices/components/InvoiceCdrModal';
+import {InvoiceReview} from '@/modules/invoices/components/InvoiceReview';
 import { INVOICE_SECTION_ROUTES, sectionFromPath } from '@/modules/invoices/lib/invoiceSections';
 import {calcularResumenFiscal} from '@/modules/invoices/lib/invoiceMetrics';
 import {construir} from '@/modules/invoices/data/invoiceDemoTypes';
@@ -72,4 +73,23 @@ it('la base e IGV sin notas corresponden al mismo bruto que el ICBPER',()=>{
  const factura={...c,importesBandeja:{base:100,igv:18,icbper:.5,total:118.5,verificado:true},totalNeto:118.5};const nota={...c,tipo:'07' as const,baseImponible:500,igv:90,totalNeto:590};
  expect(calcularResumenFiscal(porApartado([factura,nota],'comprobantes'))).toMatchObject({baseTotal:100,igvTotal:18,totalFacturado:118.5,icbper:.5,netoTotalCobrar:118.5});
  expect(calcularResumenFiscal([factura,nota]).netoTotalCobrar).toBe(-471.5);
+});
+it('tabla, modal CDR y revisión muestran el medio de pago detallado y conservan fallback en legacy Contado',async()=>{
+ const contadoYape={...c,formaPago:'Contado' as const,medioPago:'YAPE' as const};
+ render(<table><tbody><InvoiceTableRow comprobante={contadoYape} onVerXml={vi.fn()} onVerCdr={vi.fn()} onDescargarPdf={vi.fn()} onReintentarCdr={vi.fn()}/></tbody></table>);
+ expect(screen.getByText('Contado · Yape')).toBeTruthy();
+
+ const contadoLegacy={...c,formaPago:'Contado' as const,medioPago:null};
+ cleanup();
+ render(<table><tbody><InvoiceTableRow comprobante={contadoLegacy} onVerXml={vi.fn()} onVerCdr={vi.fn()} onDescargarPdf={vi.fn()} onReintentarCdr={vi.fn()}/></tbody></table>);
+ expect(screen.getByText('Contado')).toBeTruthy();
+
+ cleanup();
+ vi.mocked(invoicesApi.getInvoiceById).mockResolvedValue({...invoiceDetailFromDemo(contadoYape),medioPago:'YAPE'});
+ render(<InvoiceCdrModal comprobante={contadoYape} onCerrar={vi.fn()}/>);
+ expect(await screen.findByText(/Contado · Yape/)).toBeTruthy();
+
+ cleanup();
+ render(<InvoiceReview open close={vi.fn()} confirm={vi.fn()} change={vi.fn()} cliente="20100070970 · Cliente" items={[]} total={118} pago="DEPOSITO" />);
+ expect(screen.getByText('Depósito')).toBeTruthy();
 });

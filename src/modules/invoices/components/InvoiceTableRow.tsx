@@ -17,6 +17,7 @@ import { Download, FileCode2, FileCheck2, RefreshCw } from 'lucide-react';
 import { formatCurrency, formatDateToPeru } from '@/lib/formatters';
 import type { ComprobanteDemo } from '../data/invoiceDemoSchema';
 import { InvoiceStatusBadge } from './InvoiceStatusBadge';
+import { etiquetaFormaPago } from '../lib/invoicePagoPresentacion';
 
 /** Etiqueta legible del tipo de comprobante (Catálogo 01). */
 const TIPO_LABEL: Record<ComprobanteDemo['tipo'], string> = {
@@ -65,11 +66,7 @@ export const InvoiceTableRow = ({
         <PageText variant="label">{numeroVisible(c.serie, c.correlativo)}</PageText>
         <PageText variant="caption">{TIPO_LABEL[c.tipo]}</PageText>
         <PageText variant="caption">
-          {c.formaPago === 'Credito'
-            ? `Crédito (${c.cuotas.length} cuotas)`
-            : c.formaPago === 'Contado'
-              ? 'Contado'
-              : 'Forma de pago no registrada'}
+          {etiquetaFormaPago(c.formaPago, c.cuotas.length, c.medioPago)}
         </PageText>
         {(c.comprobanteOrigen || c.documentoAfectado) && (
           <PageText variant="caption">

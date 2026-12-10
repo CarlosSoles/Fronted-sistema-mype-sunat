@@ -71,7 +71,13 @@ const lineasContenido = (c: ComprobanteDemo, emisor: IdentidadEmisora): string[]
     `FECHA DE EMISION: ${c.fechaEmision}`,
     `CLIENTE: ${c.clienteRazonSocial}`,
     `RUC/DNI: ${c.clienteRuc}`,
-    `FORMA DE PAGO: ${c.formaPago === 'Credito' ? 'CREDITO' : 'CONTADO'}`,
+    `FORMA DE PAGO: ${
+      c.formaPago === 'Credito'
+        ? 'CREDITO'
+        : c.formaPago === 'Contado' && c.medioPago
+          ? `CONTADO - ${c.medioPago}`
+          : 'CONTADO'
+    }`,
     ...c.cuotas.map(
       (q) => `  ${q.numero}: S/ ${monto(q.monto)} vence ${q.vencimiento}`,
     ),

@@ -424,7 +424,7 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
     if (parcial.serie !== undefined) setSerieElegida(parcial.serie);
     if (parcial.clienteDoc !== undefined) { rucAutofill.cancelar(); setClienteDoc(parcial.clienteDoc); setClienteSeleccionado(null); setClienteDireccion(parcial.clienteDireccion ?? ''); }
     if (parcial.clienteRazonSocial !== undefined) setClienteRazonSocial(parcial.clienteRazonSocial);
-    if (parcial.fecha !== undefined) setFechaEmision(parcial.fecha);
+    if (parcial.fecha !== undefined && canEditDate) setFechaEmision(parcial.fecha);
     if (parcial.formaPago !== undefined) setFormaPago(parcial.formaPago);
     if (parcial.cuotas !== undefined) setCuotas(parcial.cuotas);
     if (cambiaOrigen) { setItems([]); setPreservarItemsNota(false); }
@@ -461,10 +461,14 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
       restaurando.current = Boolean(commercialDefaults) && (tipo!==d.tipo||clienteSeleccionado?.id!==cliente?.id||clienteSeleccionado?.tieneCredito!==cliente?.tieneCredito);
       flushSync(()=>{setTipo(d.tipo);setClienteSeleccionado(cliente);});
       setNota(d.nota ?? { documentoAfectado: '', tipoDocumentoAfectado: '0101', motivoCodigo: '01', motivoDescripcion: '' }); setPreservarItemsNota(esTipoNota(d.tipo));
-      setSerieElegida(d.serie);setFechaEmision(d.fecha);setAlmacen(d.almacen);
+      const fechaDestino = canEditDate ? d.fecha : hoyEnLima();
+      setSerieElegida(d.serie);setFechaEmision(fechaDestino);setAlmacen(d.almacen);
       setClienteDoc(cliente?.numeroDocumento??d.clienteDoc);setClienteRazonSocial(cliente?.razonSocial??d.clienteRazonSocial);setClienteDireccion(cliente?.direccion??d.clienteDireccion);
       const credito = (d.tipo==='07'&&d.nota?.motivoCodigo==='13')||(d.tipo==='01'&&cliente?.tieneCredito===true);
-      setItems(esTipoNota(d.tipo)||cliente?.admiteDescuento===true?d.items:d.items.map(i=>({...i,descuento:null})));setDescuentoGlobal(esTipoNota(d.tipo)||cliente?.admiteDescuento===true?d.descuentoGlobal:null);setFormaPago(d.formaPago==='Credito'&&!credito?'Contado':d.formaPago);setMedioPago(d.medioPago);setCuotas(d.formaPago==='Credito'&&credito?d.cuotas:[]);
+      const cuotasRecuperadas = d.formaPago==='Credito'&&credito
+        ? (canEditDate ? d.cuotas : cambiarFechaEmision({ fecha: d.fecha, cuotas: d.cuotas }, fechaDestino).cuotas)
+        : [];
+      setItems(esTipoNota(d.tipo)||cliente?.admiteDescuento===true?d.items:d.items.map(i=>({...i,descuento:null})));setDescuentoGlobal(esTipoNota(d.tipo)||cliente?.admiteDescuento===true?d.descuentoGlobal:null);setFormaPago(d.formaPago==='Credito'&&!credito?'Contado':d.formaPago);setMedioPago(d.medioPago);setCuotas(cuotasRecuperadas);
       setAgenteRetencion(d.agenteRetencion);setCorreccionRetencion(d.correccionRetencion);setMedioPagoDetraccion(d.medioPagoDetraccion);
       borradorLocal.retomado();setErrorBorrador('');
     }catch{setErrorBorrador('No se pudo comprobar el cliente del borrador. Reintente la recuperación con conexión.');}
@@ -835,6 +839,7 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
                     max={topeDeFechaEmision()}
                     value={fechaEmision}
                     readOnly={!canEditDate}
+                    className={!canEditDate ? 'cursor-not-allowed bg-muted/50 text-muted-foreground' : undefined}
                     aria-invalid={Boolean(feedback.mensaje('#fecha-emision'))}
                     aria-describedby={feedback.mensaje('#fecha-emision')?'fecha-emision-error':!canEditDate?'fecha-emision-permiso':undefined}
                     onChange={(e) => { if (canEditDate) cambiarFecha(e.target.value); }}
