@@ -18,9 +18,14 @@ export default defineConfig({
     ['list'],
     ['json', { outputFile: 'docs/pruebas/logs/e2e.json' }],
   ],
-  outputDir: 'docs/pruebas/videos',
+  /**
+   * Las grabaciones y trazas van a una carpeta ignorada por git: la evidencia
+   * curada (videos con nombre E2E-C*, GIF y capturas) vive en `videos/`, y
+   * Playwright vacía `outputDir` al iniciar cada corrida.
+   */
+  outputDir: 'docs/pruebas/ejecuciones',
   use: {
-    baseURL: 'https://sync-sunat.pages.dev',
+    baseURL: 'https://syncsunat.tech',
     video: 'on',
     screenshot: 'on',
     trace: 'retain-on-failure',
