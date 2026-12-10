@@ -3,6 +3,7 @@ import {
   importQuotationsApi,
   type CreateQuotationPayload,
   type AddProformaPayload,
+  type UpdateProformaPayload,
 } from '../services/importQuotationsApi';
 
 export const useImportQuotations = (params?: { status?: string; search?: string }) => {
@@ -42,11 +43,37 @@ export const useAddProforma = () => {
   });
 };
 
+export const useUpdateProforma = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      quotationId,
+      proformaId,
+      payload,
+    }: {
+      quotationId: string;
+      proformaId: string;
+      payload: UpdateProformaPayload;
+    }) => importQuotationsApi.updateProforma(quotationId, proformaId, payload),
+    onSuccess: (_, vars) => {
+      queryClient.invalidateQueries({ queryKey: ['customs', 'quotation', vars.quotationId] });
+      queryClient.invalidateQueries({ queryKey: ['customs', 'quotations'] });
+    },
+  });
+};
+
 export const useAwardProforma = () => {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ quotationId, proformaId }: { quotationId: string; proformaId: string }) =>
-      importQuotationsApi.awardProforma(quotationId, proformaId),
+    mutationFn: ({
+      quotationId,
+      proformaId,
+      reason,
+    }: {
+      quotationId: string;
+      proformaId: string;
+      reason: string;
+    }) => importQuotationsApi.awardProforma(quotationId, proformaId, reason),
     onSuccess: (_, vars) => {
       queryClient.invalidateQueries({ queryKey: ['customs', 'quotation', vars.quotationId] });
       queryClient.invalidateQueries({ queryKey: ['customs', 'quotations'] });

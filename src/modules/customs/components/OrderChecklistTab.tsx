@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Card, Button, Badge } from '@/components/ui';
 import {
   CheckCircle2,
@@ -9,6 +9,9 @@ import {
   ExternalLink,
   AlertCircle,
   Hash,
+  ChevronDown,
+  ChevronRight,
+  Lock,
 } from 'lucide-react';
 import type { ImportOrderRecord, StageChecklistItem } from '../services/importOrdersApi';
 
@@ -16,7 +19,7 @@ interface OrderChecklistTabProps {
   order: ImportOrderRecord;
   checklist: StageChecklistItem[];
   isLoading: boolean;
-  onOpenAddDocModal: (stageIndex?: number) => void;
+  onOpenAddDocModal: (stageIndex?: number, lockStage?: boolean) => void;
 }
 
 export const OrderChecklistTab: React.FC<OrderChecklistTabProps> = ({
@@ -27,6 +30,37 @@ export const OrderChecklistTab: React.FC<OrderChecklistTabProps> = ({
 }) => {
   const completedCount = checklist.filter((c) => c.isCompleted).length;
   const progressPct = Math.round((completedCount / (checklist.length || 14)) * 100);
+  const canAttachDocs = order.status !== 'PENDIENTE_COMPRA' && order.status !== 'CANCELADA';
+  const hasDeclaration = Boolean(order.declarations && order.declarations.length > 0);
+  const maxAllowedStage = !canAttachDocs
+    ? -1
+    : order.shipment
+      ? hasDeclaration
+        ? Math.min(13, Math.max(3, order.currentStageIndex + 1))
+        : Math.min(6, Math.max(3, order.currentStageIndex + 1))
+      : Math.min(2, order.currentStageIndex + 1);
+  const [collapsedStages, setCollapsedStages] = useState<Record<number, boolean>>({});
+
+  const toggleStageDocs = (stageIdx: number) => {
+    setCollapsedStages((prev) => ({ ...prev, [stageIdx]: !prev[stageIdx] }));
+  };
+
+  const handleOpenDocument = async (storageUrl: string) => {
+    if (!storageUrl) return;
+    if (storageUrl.startsWith('data:')) {
+      try {
+        const res = await fetch(storageUrl);
+        const blob = await res.blob();
+        const objectUrl = window.URL.createObjectURL(blob);
+        window.open(objectUrl, '_blank', 'noopener,noreferrer');
+        window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
+      } catch {
+        // fallback silencioso
+      }
+      return;
+    }
+    window.open(storageUrl, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <div className="space-y-4">
@@ -52,7 +86,8 @@ export const OrderChecklistTab: React.FC<OrderChecklistTabProps> = ({
             </div>
             <Button
               size="sm"
-              onClick={() => onOpenAddDocModal(order.currentStageIndex)}
+              disabled={!canAttachDocs}
+              onClick={() => onOpenAddDocModal(order.currentStageIndex, false)}
               className="text-xs gap-1.5 h-8"
             >
               <FileUp className="h-3.5 w-3.5" />
@@ -80,6 +115,14 @@ export const OrderChecklistTab: React.FC<OrderChecklistTabProps> = ({
           {checklist.map((item) => {
             const isStagePassed = order.currentStageIndex > item.stageIndex;
             const isStageCurrent = order.currentStageIndex === item.stageIndex;
+            const docsCount = item.documents?.length ?? 0;
+            const isDocsCollapsed = Boolean(collapsedStages[item.stageIndex]);
+            const isStageAllowedForAttach = canAttachDocs && item.stageIndex <= maxAllowedStage;
+            const lockReason = !canAttachDocs
+              ? 'Pendiente de confirmación en Compras'
+              : !order.shipment && item.stageIndex > 2
+                ? 'Habilitado al generar Expediente (Paso 3)'
+                : 'Requiere avanzar etapa previa';
 
             return (
               <Card
@@ -138,21 +181,56 @@ export const OrderChecklistTab: React.FC<OrderChecklistTabProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 self-end sm:self-auto">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onOpenAddDocModal(item.stageIndex)}
-                      className="text-[11px] h-7 gap-1 text-muted-foreground hover:text-foreground"
-                    >
-                      <FileUp className="h-3 w-3" />
-                      Adjuntar
-                    </Button>
+                  <div className="flex items-center gap-1.5 self-end sm:self-auto">
+                    {docsCount > 0 && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-expanded={!isDocsCollapsed}
+                        aria-label={
+                          isDocsCollapsed
+                            ? `Mostrar documentos de Etapa ${item.stageIndex}`
+                            : `Ocultar documentos de Etapa ${item.stageIndex}`
+                        }
+                        title={isDocsCollapsed ? 'Mostrar documentos adjuntos' : 'Ocultar documentos adjuntos'}
+                        onClick={() => toggleStageDocs(item.stageIndex)}
+                        className="text-[11px] h-7 px-2 gap-1 text-muted-foreground hover:text-foreground"
+                      >
+                        <span className="font-mono text-[10px]">
+                          {docsCount} {docsCount === 1 ? 'doc' : 'docs'}
+                        </span>
+                        {isDocsCollapsed ? (
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </Button>
+                    )}
+                    {isStageAllowedForAttach ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onOpenAddDocModal(item.stageIndex, true)}
+                        className="text-[11px] h-7 gap-1 text-muted-foreground hover:text-foreground"
+                      >
+                        <FileUp className="h-3 w-3" />
+                        Adjuntar
+                      </Button>
+                    ) : (
+                      <span
+                        className="inline-flex items-center gap-1 text-[10px] text-muted-foreground/80 px-2 py-1 rounded border border-border/60 bg-muted/30"
+                        title={lockReason}
+                      >
+                        <Lock className="h-2.5 w-2.5" />
+                        {lockReason}
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 {/* Documentos adjuntos a esta etapa */}
-                {item.documents && item.documents.length > 0 && (
+                {docsCount > 0 && !isDocsCollapsed && (
                   <div className="mt-2.5 pt-2.5 border-t border-border/50 pl-9 space-y-1.5">
                     {item.documents.map((doc) => (
                       <div
@@ -178,15 +256,14 @@ export const OrderChecklistTab: React.FC<OrderChecklistTabProps> = ({
                             </span>
                           )}
 
-                          <a
-                            href={doc.storageUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenDocument(doc.storageUrl)}
                             className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"
                           >
                             <span>Ver</span>
                             <ExternalLink className="h-2.5 w-2.5" />
-                          </a>
+                          </button>
                         </div>
                       </div>
                     ))}

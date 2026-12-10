@@ -32,6 +32,7 @@ export const inventoryApi = {
     unitCode: string;
     costPrice?: number;
     salePrice?: number;
+    hsCode?: string;
     hasDetraction?: boolean;
     detractionCode?: string;
     detractionRate?: number;
@@ -84,7 +85,7 @@ export const inventoryApi = {
    */
   getKardexBySku: async (
     sku: string,
-    params?: { start_date?: string; end_date?: string; metodo?: 'PROMEDIO' | 'FIFO' }
+    params?: { start_date?: string; end_date?: string; metodo?: 'PROMEDIO' | 'FIFO'; warehouse_code?: string }
   ): Promise<KardexLedgerResponse> => {
     const response = await apiClient.get<KardexLedgerResponse>(
       `/inventory/stocks/kardex/${encodeURIComponent(sku.trim())}`,

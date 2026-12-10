@@ -25,7 +25,8 @@ export function MovementDetailModal({
     movement.operationTypeCode === '21' ||
     movement.operationTypeCode === '22' ||
     Boolean(movement.sourceReferenceId?.startsWith('TRF'));
-  const isCommercialPurchase = entrada && !isTransfer && (movement.operationTypeCode === '02' || movement.operationTypeCode === '18');
+  const isCommercialPurchase = entrada && !isTransfer && movement.operationTypeCode === '02';
+  const isImportEntry = entrada && !isTransfer && movement.operationTypeCode === '18';
 
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && onClose()}>
@@ -96,6 +97,17 @@ export function MovementDetailModal({
                 <p className="text-[9px] text-muted-foreground mt-0.5">Total a pagar al proveedor (CxP)</p>
               </div>
             </div>
+          </div>
+        )}
+        {isImportEntry && (
+          <div className="mt-4 p-3 rounded-lg border border-blue-500/20 bg-blue-500/5">
+            <p className="text-xs font-semibold text-blue-800 dark:text-blue-300 uppercase tracking-wider mb-1">
+              Ingreso por Importación Nacionalizada (NIC 2 · DAM)
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Costo capitalizado en Kardex (CIF + Ad-Valorem + Gastos Locales Netos):{' '}
+              <strong className="text-foreground font-mono">{money(movement.totalCost)}</strong>. Los créditos fiscales de IGV aduanero e IPM se gestionan por separado en la liquidación CDA.
+            </p>
           </div>
         )}
       </DialogContent>

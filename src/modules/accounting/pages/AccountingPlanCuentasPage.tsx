@@ -29,6 +29,7 @@ import {
 } from '@/components/ui';
 import { accountingApi } from '../services/accountingApi';
 import type { AccountingAccount } from '../types/accounting.types';
+import { catalogsApi } from '@/modules/customs/services/catalogsApi';
 
 /** Elementos del PCGE, en el orden oficial. El primero dígito del código manda. */
 const ELEMENTOS = [
@@ -698,20 +699,66 @@ function TreasuryAccountsCard({
   cuentas: AccountingAccount[];
 }) {
   const queryClient = useQueryClient();
-  const [form, setForm] = useState({ code: '', name: '', kind: 'BANCO' as 'CAJA' | 'BANCO' });
+  const [form, setForm] = useState({
+    code: '',
+    name: '',
+    kind: 'BANCO' as 'CAJA' | 'BANCO',
+    currency: 'PEN',
+    bankCode: '',
+    bankName: '',
+    accountNumber: '',
+  });
   const [error, setError] = useState<string | null>(null);
   const { data: tesoreria = [] } = useQuery({
     queryKey: ['treasury-accounts'],
     queryFn: () => accountingApi.getTreasuryAccounts(),
   });
 
+  const { data: bancosCatalogo = [] } = useQuery({
+    queryKey: ['customs', 'catalogs', 'banks'],
+    queryFn: async () => {
+      try {
+        return await catalogsApi.getAuthorizedBanks();
+      } catch {
+        return [];
+      }
+    },
+    retry: false,
+  });
+
+  const bancosDisponibles = useMemo(() => {
+    if (bancosCatalogo.length > 0) return bancosCatalogo;
+    return [
+      { code: '002', name: 'Banco de Crédito del Perú (BCP)' },
+      { code: '003', name: 'Interbank' },
+      { code: '009', name: 'Scotiabank Perú' },
+      { code: '011', name: 'BBVA Perú' },
+      { code: '018', name: 'Banco de la Nación' },
+    ];
+  }, [bancosCatalogo]);
+
   const refrescar = async () => {
     await queryClient.invalidateQueries({ queryKey: ['treasury-accounts'] });
   };
 
   const crear = useMutation({
-    mutationFn: () => accountingApi.createTreasuryAccount({ code: form.code, name: form.name, kind: form.kind }),
-    onSuccess: async () => { setForm({ code: '', name: '', kind: 'BANCO' }); setError(null); await refrescar(); },
+    mutationFn: () =>
+      accountingApi.createTreasuryAccount({
+        code: form.code,
+        name: form.name,
+        kind: form.kind,
+        currency: form.currency,
+        ...(form.kind === 'BANCO' && form.bankCode ? { bankCode: form.bankCode } : {}),
+        ...(form.kind === 'BANCO' && form.bankName.trim() ? { bankName: form.bankName.trim() } : {}),
+        ...(form.kind === 'BANCO' && form.accountNumber.trim()
+          ? { accountNumber: form.accountNumber.trim() }
+          : {}),
+      }),
+    onSuccess: async () => {
+      setForm({ code: '', name: '', kind: 'BANCO', currency: 'PEN', bankCode: '', bankName: '', accountNumber: '' });
+      setError(null);
+      await refrescar();
+    },
     onError: (e: any) => setError(e?.response?.data?.message ?? 'No se pudo crear la cuenta de tesorería.'),
   });
 
@@ -728,45 +775,144 @@ function TreasuryAccountsCard({
 
   return (
     <Dialog open={abierto} onOpenChange={(open) => { if (!open) onCerrar(); }}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Cuentas de tesorería</DialogTitle>
           <DialogDescription>
-            Subcuentas de caja o banco que usan los cobros y pagos. El nombre es operativo; el código debe existir en el PCGE.
+            Subcuentas de caja o banco que usan los cobros y pagos. Asocia la entidad bancaria y moneda; el código debe existir en el PCGE.
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
-          <div className="grid gap-2 md:grid-cols-4">
-            <label className="text-xs md:col-span-2">Subcuenta PCGE
+          <div className="grid gap-2 md:grid-cols-12">
+            <label className="text-xs md:col-span-5">Subcuenta PCGE
               <select className="mt-1 h-8 w-full rounded border bg-background px-2" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value })}>
                 <option value="">Seleccionar subcuenta</option>
                 {hojas.filter((c) => c.code.startsWith('10')).map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
               </select>
             </label>
-            <label className="text-xs">Tipo
-              <select className="mt-1 h-8 w-full rounded border bg-background px-2" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value as 'CAJA' | 'BANCO' })}>
+            <label className="text-xs md:col-span-2">Tipo
+              <select
+                className="mt-1 h-8 w-full rounded border bg-background px-2"
+                value={form.kind}
+                onChange={(e) => {
+                  const nextKind = e.target.value as 'CAJA' | 'BANCO';
+                  setForm({
+                    ...form,
+                    kind: nextKind,
+                    ...(nextKind === 'CAJA' ? { bankCode: '', bankName: '', accountNumber: '' } : {}),
+                  });
+                }}
+              >
                 <option value="CAJA">Caja</option>
                 <option value="BANCO">Banco</option>
               </select>
             </label>
-            <label className="text-xs">Nombre operativo
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="BCP cuenta corriente" />
+            <label className="text-xs md:col-span-2">Moneda
+              <select
+                className="mt-1 h-8 w-full rounded border bg-background px-2 font-mono"
+                value={form.currency}
+                onChange={(e) => setForm({ ...form, currency: e.target.value })}
+              >
+                <option value="PEN">PEN (S/)</option>
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€)</option>
+              </select>
+            </label>
+            <label className="text-xs md:col-span-3">Nombre operativo *
+              <Input
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                placeholder="BCP cuenta corriente USD"
+                className="mt-1 h-8"
+              />
             </label>
           </div>
-          <Button size="sm" onClick={() => crear.mutate()} disabled={crear.isPending || !form.code || !form.name}>
-            {crear.isPending ? 'Agregando⬦' : 'Agregar cuenta'}
+
+          {form.kind === 'BANCO' && (
+            <div className="grid gap-2 md:grid-cols-12 rounded-md border bg-muted/25 p-2.5">
+              <label className="text-xs md:col-span-5">Entidad Bancaria
+                <select
+                  className="mt-1 h-8 w-full rounded border bg-background px-2 text-xs"
+                  value={form.bankCode}
+                  onChange={(e) => {
+                    const code = e.target.value;
+                    if (code === '__CUSTOM__') {
+                      setForm({ ...form, bankCode: '__CUSTOM__', bankName: '' });
+                      return;
+                    }
+                    const found = bancosDisponibles.find((b) => b.code === code);
+                    const bankLabel = found?.name || '';
+                    setForm((prev) => ({
+                      ...prev,
+                      bankCode: code,
+                      bankName: bankLabel,
+                      name: !prev.name.trim() && bankLabel ? `${bankLabel} (${prev.currency})` : prev.name,
+                    }));
+                  }}
+                >
+                  <option value="">Seleccionar entidad bancaria...</option>
+                  {bancosDisponibles.map((b) => (
+                    <option key={b.code} value={b.code}>
+                      {b.name} ({b.code})
+                    </option>
+                  ))}
+                  <option value="__CUSTOM__">+ Otra entidad bancaria (manual)</option>
+                </select>
+              </label>
+              {form.bankCode === '__CUSTOM__' && (
+                <label className="text-xs md:col-span-4">Nombre del Banco
+                  <Input
+                    value={form.bankName}
+                    maxLength={120}
+                    onChange={(e) => setForm({ ...form, bankName: e.target.value })}
+                    placeholder="ej: BanBif, Pichincha..."
+                    className="mt-1 h-8"
+                  />
+                </label>
+              )}
+              <label className={`text-xs ${form.bankCode === '__CUSTOM__' ? 'md:col-span-3' : 'md:col-span-7'}`}>
+                N° Cuenta / CCI (Opcional)
+                <Input
+                  value={form.accountNumber}
+                  maxLength={40}
+                  onChange={(e) => setForm({ ...form, accountNumber: e.target.value })}
+                  placeholder="ej: 191-2345678-1-00"
+                  className="mt-1 h-8 font-mono"
+                />
+              </label>
+            </div>
+          )}
+
+          <Button size="sm" onClick={() => crear.mutate()} disabled={crear.isPending || !form.code || !form.name.trim()}>
+            {crear.isPending ? 'Agregando…' : 'Agregar cuenta'}
           </Button>
           {error ? <p className="text-xs text-destructive">{error}</p> : null}
 
           <Table>
-            <TableHeader><TableRow><TableHead>Código</TableHead><TableHead>Nombre</TableHead><TableHead>Tipo</TableHead><TableHead align="right">Estado</TableHead></TableRow></TableHeader>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Código</TableHead>
+                <TableHead>Nombre / Entidad Bancaria</TableHead>
+                <TableHead>Moneda</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead align="right">Estado</TableHead>
+              </TableRow>
+            </TableHeader>
             <TableBody>
-              {tesoreria.length === 0 ? <TableRow><TableCell colSpan={4}>Sin cuentas de tesorería configuradas.</TableCell></TableRow> : null}
+              {tesoreria.length === 0 ? <TableRow><TableCell colSpan={5}>Sin cuentas de tesorería configuradas.</TableCell></TableRow> : null}
               {tesoreria.map((t) => (
                 <TableRow key={t.id}>
-                  <TableCell>{t.code}</TableCell>
-                  <TableCell>{t.name}</TableCell>
+                  <TableCell className="font-mono">{t.code}</TableCell>
+                  <TableCell>
+                    <div className="font-medium">{t.name}</div>
+                    {(t.bankName || t.accountNumber) && (
+                      <div className="text-[11px] text-muted-foreground font-mono">
+                        {[t.bankName, t.accountNumber ? `Cta: ${t.accountNumber}` : ''].filter(Boolean).join(' · ')}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="font-mono text-xs">{t.currency || 'PEN'}</TableCell>
                   <TableCell>{t.kind === 'CAJA' ? 'Caja' : 'Banco'}</TableCell>
                   <TableCell align="right">
                     <Button size="sm" variant="ghost" onClick={() => alternar.mutate(t)}>{t.isActive ? 'Desactivar' : 'Activar'}</Button>

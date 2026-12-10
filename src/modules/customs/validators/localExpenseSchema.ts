@@ -34,7 +34,7 @@ export const localExpenseSchema = z.object({
   invoice_serial_number: z
     .string()
     .trim()
-    .regex(/^[FE0-9]{4}-\d{1,8}$/, 'El formato debe ser Serie-Correlativo (ej. F001-12345 o E001-456)'),
+    .regex(/^[A-Za-z0-9]{3,4}-[A-Za-z0-9]{1,15}$/, 'El formato debe ser Serie-Correlativo (ej. F001-12345 o E001-456)'),
   issue_date: z.string().min(1, 'La fecha de emisión es obligatoria'),
   net_amount_pen: z.number().positive('La base imponible (sin IGV) debe ser mayor a cero'),
   igv_amount_pen: z.number().min(0, 'El crédito fiscal de IGV no puede ser negativo'),

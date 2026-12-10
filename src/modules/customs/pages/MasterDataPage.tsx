@@ -30,6 +30,7 @@ import {
   Wrench,
   Building2,
   Landmark,
+  UserCheck,
 } from 'lucide-react';
 import {
   masterDataApi,
@@ -42,13 +43,14 @@ import {
   type CustomsServiceRecord,
   type CustomsOfficeRecord,
   type AuthorizedBankRecord,
+  type CustomsBrokerAdminRecord,
 } from '../services/masterDataApi';
 import {
   inventoryLedgerApi,
 } from '@/modules/inventory/services/inventoryLedgerApi';
 
-type TabKey = 'currencies' | 'rates' | 'incoterms' | 'countries' | 'ports' | 'offices' | 'banks' | 'documents' | 'services' | 'mappings';
-type DialogKey = 'currency' | 'rate' | 'incoterm' | 'document' | 'country' | 'port' | 'office' | 'bank' | 'service' | null;
+type TabKey = 'currencies' | 'rates' | 'incoterms' | 'countries' | 'ports' | 'offices' | 'brokers' | 'banks' | 'documents' | 'services' | 'mappings';
+type DialogKey = 'currency' | 'rate' | 'incoterm' | 'document' | 'country' | 'port' | 'office' | 'broker' | 'bank' | 'service' | null;
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -67,7 +69,8 @@ const TABS: Array<{ key: TabKey; label: string; icon: typeof Coins }> = [
   { key: 'countries', label: 'Países', icon: Globe },
   { key: 'ports', label: 'Puertos', icon: Anchor },
   { key: 'offices', label: 'Aduanas SUNAT', icon: Building2 },
-  { key: 'banks', label: 'Bancos Autorizados', icon: Landmark },
+  { key: 'brokers', label: 'Agentes de Aduanas', icon: UserCheck },
+  { key: 'banks', label: 'Bancos Recaudadores SUNAT (DAM)', icon: Landmark },
   { key: 'documents', label: 'Documentos', icon: FileText },
   { key: 'services', label: 'Servicios Aduaneros / Gastos de Despacho', icon: Wrench },
   { key: 'mappings', label: 'Cuentas PCGE', icon: BookOpen },
@@ -81,7 +84,7 @@ export default function MasterDataPage() {
 
   useEffect(() => {
     const qTab = searchParams.get('tab') as TabKey;
-    if (qTab && ['currencies', 'rates', 'incoterms', 'countries', 'ports', 'offices', 'banks', 'documents', 'services', 'mappings'].includes(qTab)) {
+    if (qTab && ['currencies', 'rates', 'incoterms', 'countries', 'ports', 'offices', 'brokers', 'banks', 'documents', 'services', 'mappings'].includes(qTab)) {
       setTab(qTab);
     }
   }, [searchParams]);
@@ -151,6 +154,12 @@ export default function MasterDataPage() {
     name: '',
     isActive: true,
   });
+  const [brokerForm, setBrokerForm] = useState({
+    brokerCode: '',
+    businessName: '',
+    jurisdiction: 'MARITIMA / AEREA DEL CALLAO',
+    mandateActive: true,
+  });
 
   const currencies = useQuery({
     queryKey: ['master-data', 'currencies'],
@@ -181,6 +190,11 @@ export default function MasterDataPage() {
     queryKey: ['master-data', 'authorized-banks'],
     queryFn: masterDataApi.getAuthorizedBanks,
     enabled: tab === 'banks',
+  });
+  const brokers = useQuery({
+    queryKey: ['master-data', 'customs-brokers'],
+    queryFn: masterDataApi.getCustomsBrokers,
+    enabled: tab === 'brokers',
   });
   const documents = useQuery({
     queryKey: ['master-data', 'documents'],
@@ -423,8 +437,35 @@ export default function MasterDataPage() {
     onError: (e) => alert(apiError(e)),
   });
 
+  // Guardar / desactivar Agente de Aduanas SUNAT
+  const brokerMutation = useMutation({
+    mutationFn: () =>
+      masterDataApi.upsertCustomsBroker({
+        brokerCode: brokerForm.brokerCode.trim().toUpperCase(),
+        businessName: brokerForm.businessName.trim(),
+        jurisdiction: brokerForm.jurisdiction.trim().toUpperCase(),
+        mandateActive: brokerForm.mandateActive,
+      }),
+    onSuccess: () => {
+      invalidate('customs-brokers');
+      queryClient.invalidateQueries({ queryKey: ['customs', 'catalogs', 'brokers'] });
+      setDialog(null);
+      setError(null);
+    },
+    onError: (e) => setError(apiError(e)),
+  });
+
+  const deleteBrokerMutation = useMutation({
+    mutationFn: (code: string) => masterDataApi.deleteCustomsBroker(code),
+    onSuccess: () => {
+      invalidate('customs-brokers');
+      queryClient.invalidateQueries({ queryKey: ['customs', 'catalogs', 'brokers'] });
+    },
+    onError: (e) => alert(apiError(e)),
+  });
+
   const loadError =
-    currencies.error ?? rates.error ?? incoterms.error ?? countries.error ?? ports.error ?? offices.error ?? banks.error ?? documents.error ?? customsServices.error ?? mappings.error;
+    currencies.error ?? rates.error ?? incoterms.error ?? countries.error ?? ports.error ?? offices.error ?? brokers.error ?? banks.error ?? documents.error ?? customsServices.error ?? mappings.error;
 
   const refresh = () => {
     if (tab === 'currencies') currencies.refetch();
@@ -433,6 +474,7 @@ export default function MasterDataPage() {
     if (tab === 'countries') countries.refetch();
     if (tab === 'ports') ports.refetch();
     if (tab === 'offices') offices.refetch();
+    if (tab === 'brokers') brokers.refetch();
     if (tab === 'banks') banks.refetch();
     if (tab === 'documents') documents.refetch();
     if (tab === 'services') customsServices.refetch();
@@ -466,6 +508,15 @@ export default function MasterDataPage() {
     if (tab === 'offices') {
       setOfficeForm({ code: '', name: '', isActive: true });
       setDialog('office');
+    }
+    if (tab === 'brokers') {
+      setBrokerForm({
+        brokerCode: '',
+        businessName: '',
+        jurisdiction: 'MARITIMA / AEREA DEL CALLAO',
+        mandateActive: true,
+      });
+      setDialog('broker');
     }
     if (tab === 'banks') {
       setBankForm({ code: '', name: '', isActive: true });
@@ -602,6 +653,18 @@ export default function MasterDataPage() {
       isActive: b.is_active,
     });
     setDialog('bank');
+  };
+
+  const startEditBroker = (b: CustomsBrokerAdminRecord) => {
+    setError(null);
+    setIsEditing(true);
+    setBrokerForm({
+      brokerCode: b.broker_code,
+      businessName: b.business_name,
+      jurisdiction: b.jurisdiction,
+      mandateActive: b.mandate_active,
+    });
+    setDialog('broker');
   };
 
   return (
@@ -1052,9 +1115,78 @@ export default function MasterDataPage() {
           </table>
         )}
 
-        {/* Bancos Autorizados */}
+        {/* Agentes de Aduanas Autorizados SUNAT */}
+        {tab === 'brokers' && (
+          <div className="space-y-2">
+            <div className="px-3 pt-3 text-[11px] text-muted-foreground">
+              Agencias de aduana autorizadas con mandato electrónico vigente para despachos de importación de la empresa. Los agentes activos aparecerán disponibles en el Apartado 3 (Tránsito y Arribo).
+            </div>
+            <table className="w-full text-left text-xs">
+              <thead className="bg-muted/50 text-muted-foreground uppercase">
+                <tr>
+                  <th className="p-3">Código SUNAT</th>
+                  <th className="p-3">Razón Social de Agencia</th>
+                  <th className="p-3">Jurisdicción Aduanera</th>
+                  <th className="p-3 text-center">Mandato</th>
+                  <th className="p-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {brokers.isLoading ? (
+                  <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">Cargando agentes de aduanas...</td></tr>
+                ) : (brokers.data ?? []).length === 0 ? (
+                  <tr><td colSpan={5} className="p-6 text-center text-muted-foreground">No hay agentes de aduanas configurados.</td></tr>
+                ) : (brokers.data ?? []).map((b) => (
+                  <tr key={b.id} className="border-t hover:bg-muted/20">
+                    <td className="p-3 font-mono font-bold text-primary">{b.broker_code}</td>
+                    <td className="p-3 font-medium">{b.business_name}</td>
+                    <td className="p-3 text-muted-foreground">{b.jurisdiction}</td>
+                    <td className="p-3 text-center">
+                      <Badge variant={b.mandate_active ? 'default' : 'secondary'}>
+                        {b.mandate_active ? 'Activo' : 'Inactivo'}
+                      </Badge>
+                    </td>
+                    <td className="p-3 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Editar agente de aduanas"
+                          onClick={() => startEditBroker(b)}
+                          className="h-7 w-7 p-0 text-primary hover:text-primary/80"
+                        >
+                          <Edit2 className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          title="Desactivar mandato"
+                          disabled={deleteBrokerMutation.isPending || !b.mandate_active}
+                          onClick={() => {
+                            if (window.confirm(`¿Desactivar el mandato del agente ${b.broker_code} (${b.business_name})?`)) {
+                              deleteBrokerMutation.mutate(b.broker_code);
+                            }
+                          }}
+                          className="h-7 w-7 p-0 text-destructive hover:bg-destructive/10"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {/* Bancos Recaudadores SUNAT (DAM) */}
         {tab === 'banks' && (
-          <table className="w-full text-left text-xs">
+          <div className="space-y-2">
+            <div className="px-3 pt-3 text-[11px] text-muted-foreground">
+              Catálogo 03 SUNAT de entidades financieras autorizadas para pagos de tributos aduaneros (CDA / DAM). Las cuentas propias de la empresa se configuran en <strong>Contabilidad → Cuentas Contables → Cuentas de tesorería</strong> y las de proveedores extranjeros en <strong>Proveedores del exterior</strong>.
+            </div>
+            <table className="w-full text-left text-xs">
             <thead className="bg-muted/50 text-muted-foreground uppercase">
               <tr>
                 <th className="p-3">Código Entidad</th>
@@ -1108,6 +1240,7 @@ export default function MasterDataPage() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
 
         {/* Documentos */}
@@ -1686,6 +1819,81 @@ export default function MasterDataPage() {
             <Button
               onClick={() => officeMutation.mutate()}
               disabled={officeMutation.isPending || !officeForm.code || !officeForm.name}
+              className="gap-1.5"
+            >
+              <Save className="h-3.5 w-3.5" /> Guardar
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Agente de Aduanas Autorizado */}
+      <Dialog open={dialog === 'broker'} onOpenChange={(open) => !open && setDialog(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{isEditing ? 'Editar Agente de Aduanas' : 'Nuevo Agente de Aduanas'}</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-3 text-xs">
+            <div>
+              <p className="mb-1 font-medium">Código SUNAT (4 dígitos) *</p>
+              <Input
+                placeholder="ej. 0014"
+                value={brokerForm.brokerCode}
+                disabled={isEditing}
+                maxLength={10}
+                onChange={(e) =>
+                  setBrokerForm({
+                    ...brokerForm,
+                    brokerCode: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''),
+                  })
+                }
+                className="font-mono font-bold uppercase"
+              />
+            </div>
+            <div>
+              <p className="mb-1 font-medium">Razón Social de la Agencia *</p>
+              <Input
+                placeholder="ej. DHL EXPRESS ADUANAS PERU S.A.C."
+                value={brokerForm.businessName}
+                maxLength={150}
+                onChange={(e) => setBrokerForm({ ...brokerForm, businessName: e.target.value })}
+              />
+            </div>
+            <div>
+              <p className="mb-1 font-medium">Jurisdicción Aduanera *</p>
+              <Input
+                placeholder="ej. MARITIMA / AEREA DEL CALLAO"
+                value={brokerForm.jurisdiction}
+                maxLength={100}
+                onChange={(e) => setBrokerForm({ ...brokerForm, jurisdiction: e.target.value })}
+              />
+            </div>
+            {isEditing && (
+              <div>
+                <p className="mb-1 font-medium">Mandato Electrónico SUNAT</p>
+                <select
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={brokerForm.mandateActive ? '1' : '0'}
+                  onChange={(e) =>
+                    setBrokerForm({ ...brokerForm, mandateActive: e.target.value === '1' })
+                  }
+                >
+                  <option value="1">Activo (habilitado en expedientes)</option>
+                  <option value="0">Inactivo</option>
+                </select>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialog(null)}>Cancelar</Button>
+            <Button
+              onClick={() => brokerMutation.mutate()}
+              disabled={
+                brokerMutation.isPending ||
+                brokerForm.brokerCode.trim().length < 2 ||
+                brokerForm.businessName.trim().length < 3 ||
+                !brokerForm.jurisdiction.trim()
+              }
               className="gap-1.5"
             >
               <Save className="h-3.5 w-3.5" /> Guardar

@@ -2,13 +2,34 @@ import React from 'react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { FileText, Plus, ShieldCheck } from 'lucide-react';
+import { ExternalLink, FileText, Plus, ShieldCheck } from 'lucide-react';
 import { type CustomsDocumentRecord } from '../types';
 
 interface VuceDocumentListProps {
   documents: CustomsDocumentRecord[];
   onOpenAddModal: () => void;
 }
+
+const openDocumentPreview = (storageUrl?: string) => {
+  if (!storageUrl || typeof window === 'undefined') return;
+  if (storageUrl.startsWith('data:')) {
+    const [meta, base64] = storageUrl.split(',');
+    if (!base64) return;
+    const mimeMatch = /data:([^;]+)/.exec(meta);
+    const mimeType = mimeMatch?.[1] || 'application/pdf';
+    const binary = window.atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) {
+      bytes[i] = binary.charCodeAt(i);
+    }
+    const blob = new Blob([bytes], { type: mimeType });
+    const objectUrl = URL.createObjectURL(blob);
+    window.open(objectUrl, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+    return;
+  }
+  window.open(storageUrl, '_blank', 'noopener,noreferrer');
+};
 
 export const VuceDocumentList: React.FC<VuceDocumentListProps> = ({
   documents,
@@ -36,34 +57,52 @@ export const VuceDocumentList: React.FC<VuceDocumentListProps> = ({
           </div>
         ) : (
           <div className="divide-y divide-border/40">
-            {documents.map((doc) => (
-              <div key={doc.id} className="py-2.5 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2.5">
-                  <Badge variant="outline" className="font-mono text-[10px] uppercase">
-                    {doc.document_type}
-                  </Badge>
-                  <div>
-                    <p className="font-semibold text-foreground">{doc.document_number}</p>
-                    <p className="text-[11px] text-muted-foreground">
-                      Emitido: {new Date(doc.issue_date).toLocaleDateString('es-PE')}
-                      {doc.issuer_name ? ` • ${doc.issuer_name}` : ''}
-                    </p>
+            {documents.map((doc) => {
+              const hasViewableFile = Boolean(
+                doc.storage_url &&
+                  (doc.storage_url.startsWith('data:') || doc.storage_url.startsWith('http'))
+              );
+              return (
+                <div key={doc.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Badge variant="outline" className="font-mono text-[10px] uppercase shrink-0">
+                      {doc.document_type}
+                    </Badge>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-foreground truncate">{doc.document_number}</p>
+                      <p className="text-[11px] text-muted-foreground truncate">
+                        Emitido: {new Date(doc.issue_date).toLocaleDateString('es-PE')}
+                        {doc.issuer_name ? ` • ${doc.issuer_name}` : ''}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {doc.vuce_dr_number && (
+                      <Badge variant="secondary" className="text-[10px] gap-1 font-mono">
+                        <ShieldCheck className="h-3 w-3 text-emerald-600" />
+                        VUCE: {doc.vuce_dr_number}
+                      </Badge>
+                    )}
+                    <Badge variant={doc.is_validated ? 'default' : 'outline'} className="text-[10px]">
+                      {doc.is_validated ? 'Validado' : 'Cargado'}
+                    </Badge>
+                    {hasViewableFile && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => openDocumentPreview(doc.storage_url)}
+                        className="h-6 px-2 text-[11px] gap-1 text-primary"
+                      >
+                        <ExternalLink className="h-3 w-3" />
+                        Ver
+                      </Button>
+                    )}
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2">
-                  {doc.vuce_dr_number && (
-                    <Badge variant="secondary" className="text-[10px] gap-1 font-mono">
-                      <ShieldCheck className="h-3 w-3 text-emerald-600" />
-                      VUCE: {doc.vuce_dr_number}
-                    </Badge>
-                  )}
-                  <Badge variant={doc.is_validated ? 'default' : 'outline'} className="text-[10px]">
-                    {doc.is_validated ? 'Validado' : 'Cargado'}
-                  </Badge>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </CardContent>

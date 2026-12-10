@@ -49,6 +49,8 @@ const OPERATION_NAMES: Record<string, string> = {
   '19': '19 Entrada de Producción',
   '21': '21 Transferencia (Entrada)',
   '22': '22 Transferencia (Salida)',
+  '24': '24 Devolución de Cliente (NC)',
+  '25': '25 Devolución a Proveedor',
   '28': '28 Ajuste Físico',
   '99': '99 Otros',
 };
@@ -87,6 +89,7 @@ export default function InventoryMovementsPage() {
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [refreshState, setRefreshState] = useState<'idle' | 'loading' | 'success'>('idle');
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
 
   // Modales
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -151,7 +154,7 @@ export default function InventoryMovementsPage() {
 
   const filteredMovements = movements.filter((m) => {
     const isTrf = isTransferMovement(m);
-    const isAdj = ['28', '13', '14', '15', '12', '16'].includes(m.operationTypeCode);
+    const isAdj = ['28', '13', '14', '15', '12'].includes(m.operationTypeCode);
 
     if (activeTab === 'ENTRADAS' && (m.direction !== 'ENTRADA' || isTrf)) return false;
     if (activeTab === 'SALIDAS' && (m.direction !== 'SALIDA' || isTrf)) return false;
@@ -203,8 +206,9 @@ export default function InventoryMovementsPage() {
     .reduce((acc, m) => acc + m.quantity, 0);
 
   const handleExportCsv = () => {
+    setExportMessage(null);
     if (filteredMovements.length === 0) {
-      alert('No hay movimientos registrados para exportar.');
+      setExportMessage('No hay movimientos registrados para exportar con los filtros actuales.');
       return;
     }
     const headers = [
@@ -469,9 +473,14 @@ export default function InventoryMovementsPage() {
               <option value="28">28 Ajuste Físico (Sobrante/Faltante)</option>
               <option value="13">13 Mermas</option>
               <option value="14">14 Desmedros</option>
+              <option value="24">24 Devolución de Cliente</option>
+              <option value="25">25 Devolución a Proveedor</option>
               <option value="16">16 Saldo Inicial</option>
             </select>
           </div>
+          {exportMessage && (
+            <span className="text-xs text-amber-500 font-medium">{exportMessage}</span>
+          )}
 
           <select
             value={selectedDirection}

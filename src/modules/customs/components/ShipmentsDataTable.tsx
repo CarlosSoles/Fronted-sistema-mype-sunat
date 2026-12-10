@@ -88,7 +88,9 @@ export const ShipmentsDataTable: React.FC<ShipmentsDataTableProps> = ({
                   >
                     <Eye className="h-3.5 w-3.5" />
                   </Button>
-                  {onOpenWizard && (
+                  {onOpenWizard &&
+                    (s.status === 'ARRIBADO' || s.status === 'EN_DESPACHO') &&
+                    Boolean(s.customs_broker_id || s.broker_name) && (
                     <Button
                       size="sm"
                       variant="outline"

@@ -14,8 +14,14 @@ const SUNAT_INVOICE_REQUIREMENTS = [
   { id: 8, label: 'Número y fecha de pedido u orden de compra atendida' },
 ];
 
-export const ChecklistSunat: React.FC = () => {
-  const [checkedIds, setCheckedIds] = useState<number[]>([1, 2, 3, 4, 5, 6, 7, 8]);
+interface ChecklistSunatProps {
+  hasCommercialInvoice?: boolean;
+}
+
+export const ChecklistSunat: React.FC<ChecklistSunatProps> = ({
+  hasCommercialInvoice = false,
+}) => {
+  const [checkedIds, setCheckedIds] = useState<number[]>([]);
 
   const toggleCheck = (id: number) => {
     setCheckedIds((prev) =>
@@ -27,8 +33,8 @@ export const ChecklistSunat: React.FC = () => {
 
   return (
     <Card className="border-border/60 shadow-xs bg-card">
-      <CardHeader className="p-4 pb-2">
-        <div className="flex items-center justify-between">
+      <CardHeader className="p-4 pb-2 space-y-2">
+        <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-sm font-semibold flex items-center gap-2">
             <FileCheck className="h-4 w-4 text-primary" />
             Checklist Factura Comercial (Art. A.3.2.b PG.01)
@@ -36,6 +42,17 @@ export const ChecklistSunat: React.FC = () => {
           <Badge variant={isComplete ? 'default' : 'secondary'} className="text-xs">
             {checkedIds.length}/{SUNAT_INVOICE_REQUIREMENTS.length} Requisitos Validados
           </Badge>
+        </div>
+        <div
+          className={`text-[11px] px-2.5 py-1.5 rounded-md border ${
+            hasCommercialInvoice
+              ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'
+              : 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+          }`}
+        >
+          {hasCommercialInvoice
+            ? 'Factura Comercial (FAC) adjunta. Verificación visual opcional de respaldo SUNAT (no bloquea el pase a DAM).'
+            : 'Verificación visual opcional de la Factura Comercial (no bloquea el pase a DAM). Sube la FAC en Documentos de Despacho.'}
         </div>
       </CardHeader>
       <CardContent className="p-4 pt-2 space-y-2">
@@ -58,7 +75,7 @@ export const ChecklistSunat: React.FC = () => {
                   <Square className="h-4 w-4 text-muted-foreground" />
                 )}
               </button>
-              <span className={isChecked ? 'text-foreground' : 'text-muted-foreground line-through'}>
+              <span className={isChecked ? 'text-foreground font-medium' : 'text-muted-foreground'}>
                 {req.id}. {req.label}
               </span>
             </div>

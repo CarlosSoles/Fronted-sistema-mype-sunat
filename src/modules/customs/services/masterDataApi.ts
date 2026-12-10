@@ -73,6 +73,14 @@ export interface AuthorizedBankRecord {
   is_active: boolean;
 }
 
+export interface CustomsBrokerAdminRecord {
+  id: string;
+  broker_code: string;
+  business_name: string;
+  jurisdiction: string;
+  mandate_active: boolean;
+}
+
 export interface VuceEntityRecord {
   code: string;
   name: string;
@@ -305,6 +313,27 @@ export const masterDataApi = {
   },
   deleteAuthorizedBank: async (code: string) => {
     await apiClient.delete(`${BASE}/authorized-banks/${code}`);
+  },
+
+  // Agentes de Aduanas Autorizados SUNAT
+  getCustomsBrokers: async (): Promise<CustomsBrokerAdminRecord[]> => {
+    const { data } = await apiClient.get<CustomsBrokerAdminRecord[]>(`${BASE}/customs-brokers`);
+    return data;
+  },
+  upsertCustomsBroker: async (payload: {
+    brokerCode: string;
+    businessName: string;
+    jurisdiction: string;
+    mandateActive?: boolean;
+  }) => {
+    const { data } = await apiClient.put<CustomsBrokerAdminRecord>(
+      `${BASE}/customs-brokers`,
+      payload,
+    );
+    return data;
+  },
+  deleteCustomsBroker: async (code: string) => {
+    await apiClient.delete(`${BASE}/customs-brokers/${code}`);
   },
 
   // Entidades de control previo VUCE

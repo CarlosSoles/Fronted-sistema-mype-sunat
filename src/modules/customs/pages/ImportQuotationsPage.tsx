@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Page,
@@ -14,6 +14,7 @@ import {
   useImportQuotations,
   useImportQuotationDetail,
 } from '../hooks/useImportQuotations';
+import type { ProformaRecord } from '../services/importQuotationsApi';
 import { NewQuotationModal } from '../components/NewQuotationModal';
 import { AddProformaModal } from '../components/AddProformaModal';
 import { QuotationComparisonMatrix } from '../components/QuotationComparisonMatrix';
@@ -28,6 +29,8 @@ import {
   Layers,
   ArrowUpRight,
   ArrowLeft,
+  CheckCircle2,
+  X,
 } from 'lucide-react';
 
 export default function ImportQuotationsPage() {
@@ -38,9 +41,17 @@ export default function ImportQuotationsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
-  // Modales
+  // Modales y feedback visual
   const [isNewQuotationOpen, setIsNewQuotationOpen] = useState(false);
   const [isAddProformaOpen, setIsAddProformaOpen] = useState(false);
+  const [editingProforma, setEditingProforma] = useState<ProformaRecord | null>(null);
+  const [offerFeedback, setOfferFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!offerFeedback) return;
+    const timer = window.setTimeout(() => setOfferFeedback(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [offerFeedback]);
 
   const { data, isLoading, refetch, isFetching } = useImportQuotations({
     status: statusFilter === 'ALL' ? undefined : statusFilter,
@@ -57,10 +68,12 @@ export default function ImportQuotationsPage() {
   const totalProformas = quotations.reduce((acc, q) => acc + (q.proformasCount || 0), 0);
 
   const handleSelectQuotation = (id: string) => {
+    setOfferFeedback(null);
     setSearchParams({ id });
   };
 
   const handleBackToList = () => {
+    setOfferFeedback(null);
     setSearchParams({});
   };
 
@@ -177,10 +190,64 @@ export default function ImportQuotationsPage() {
               </span>
             </div>
 
+            {offerFeedback && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium"
+              >
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  <span>{offerFeedback}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  {selectedQuotationQuery.data.status === 'ADJUDICADA' && !selectedQuotationQuery.data.order && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => navigate(`/customs/orders?quotationId=${selectedQuotationQuery.data!.id}`)}
+                      className="h-7 text-[11px] gap-1 bg-emerald-600 hover:bg-emerald-700 text-white"
+                    >
+                      Ir a 2. Pedidos al Exterior <ArrowRight className="h-3 w-3" />
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Cerrar notificación"
+                    onClick={() => setOfferFeedback(null)}
+                    className="p-0.5 rounded hover:bg-emerald-500/20"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             <QuotationComparisonMatrix
               quotation={selectedQuotationQuery.data}
-              onOpenAddProforma={() => setIsAddProformaOpen(true)}
-              onOrderCreated={(_orderId) => {
+              onOpenAddProforma={() => {
+                setOfferFeedback(null);
+                setEditingProforma(null);
+                setIsAddProformaOpen(true);
+              }}
+              onEditProforma={(proforma) => {
+                setOfferFeedback(null);
+                setEditingProforma(proforma);
+                setIsAddProformaOpen(true);
+              }}
+              onOfferAccepted={(accepted) => {
+                setOfferFeedback(
+                  accepted.orderNumber
+                    ? `Se aceptó la oferta de ${accepted.supplierName} (Proforma ${accepted.proformaNumber}) y se generó la Orden de Compra ${accepted.orderNumber}.`
+                    : `Oferta de ${accepted.supplierName} (Proforma ${accepted.proformaNumber}) aceptada. Ya puedes formalizar el Pedido en 2. Pedidos al Exterior.`,
+                );
+                void refetch();
+                void selectedQuotationQuery.refetch();
+              }}
+              onOrderCreated={(orderId) => {
+                if (!orderId && selectedQuotationId) {
+                  navigate(`/customs/orders?quotationId=${selectedQuotationId}`);
+                  return;
+                }
                 navigate('/customs/orders');
               }}
             />
@@ -329,14 +396,25 @@ export default function ImportQuotationsPage() {
         onCreated={(newId) => handleSelectQuotation(newId)}
       />
 
-      {/* Modal Añadir Proforma */}
+      {/* Modal Añadir / Editar Proforma */}
       {selectedQuotationId && (
         <AddProformaModal
           quotationId={selectedQuotationId}
           quotationItems={selectedQuotationQuery.data?.items}
+          editingProforma={editingProforma}
           isOpen={isAddProformaOpen}
-          onClose={() => setIsAddProformaOpen(false)}
-          onSuccess={() => {
+          onClose={() => {
+            setIsAddProformaOpen(false);
+            setEditingProforma(null);
+          }}
+          onSuccess={(savedOffer) => {
+            setOfferFeedback(
+              savedOffer
+                ? savedOffer.isEdit
+                  ? `Oferta actualizada correctamente: ${savedOffer.supplierName} (Proforma ${savedOffer.proformaNumber}).`
+                  : `Oferta registrada correctamente: ${savedOffer.supplierName} (Proforma ${savedOffer.proformaNumber}). Ya puedes registrar otra oferta de otro proveedor.`
+                : 'Oferta guardada correctamente.',
+            );
             void refetch();
             void selectedQuotationQuery.refetch();
           }}

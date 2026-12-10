@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
   DialogContent,
@@ -9,6 +10,15 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useCreateImportQuotation } from '../hooks/useImportQuotations';
+import { masterDataApi } from '../services/masterDataApi';
+import { FALLBACK_CURRENCIES, FALLBACK_INCOTERMS } from '../lib/customsConstants';
+import {
+  CUSTOMS_NUMERIC_LIMITS,
+  blockInvalidNumericKeys,
+  blockInvalidNumericPaste,
+  parseNumericText,
+  sanitizePositiveNumericString,
+} from '../lib/numericInput';
 import { inventoryApi } from '@/modules/inventory/services/inventoryApi';
 import {
   FileQuestion,
@@ -30,9 +40,11 @@ interface ProductItemRow {
   sku: string;
   description: string;
   quantity: number;
+  quantityText: string;
   targetPrice: number;
+  targetPriceText: string;
   unitCode: string;
-  hsCode?: string;
+  hsCode: string;
 }
 
 interface InventoryProductOption {
@@ -42,6 +54,7 @@ interface InventoryProductOption {
   barcode?: string;
   unitCode: string;
   costPrice?: number;
+  hsCode?: string;
 }
 
 export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
@@ -64,6 +77,44 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
 
   const createMutation = useCreateImportQuotation();
 
+  const incotermsQuery = useQuery({
+    queryKey: ['master-data', 'incoterms'],
+    queryFn: masterDataApi.getIncoterms,
+    enabled: isOpen,
+    staleTime: 1000 * 60 * 5,
+    retry: 0,
+  });
+
+  const currenciesQuery = useQuery({
+    queryKey: ['master-data', 'currencies'],
+    queryFn: masterDataApi.getCurrencies,
+    enabled: isOpen,
+    staleTime: 1000 * 60 * 5,
+    retry: 0,
+  });
+
+  const incotermOptions = useMemo(() => {
+    const active = (incotermsQuery.data || []).filter((i) => i.is_active !== false);
+    return active.length > 0 ? active : FALLBACK_INCOTERMS;
+  }, [incotermsQuery.data]);
+
+  const currencyOptions = useMemo(() => {
+    const active = (currenciesQuery.data || []).filter((c) => c.is_active !== false);
+    return active.length > 0 ? active : FALLBACK_CURRENCIES;
+  }, [currenciesQuery.data]);
+
+  useEffect(() => {
+    if (incotermOptions.length > 0 && !incotermOptions.some((i) => i.code === targetIncoterm)) {
+      setTargetIncoterm(incotermOptions[0].code);
+    }
+  }, [incotermOptions, targetIncoterm]);
+
+  useEffect(() => {
+    if (currencyOptions.length > 0 && !currencyOptions.some((c) => c.code === targetCurrency)) {
+      setTargetCurrency(currencyOptions[0].code);
+    }
+  }, [currencyOptions, targetCurrency]);
+
   // Cargar catálogo de productos al abrir el modal
   useEffect(() => {
     if (isOpen) {
@@ -79,6 +130,7 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
               barcode: p.barcode,
               unitCode: p.unitCode || 'NIU',
               costPrice: p.costPrice || 0,
+              hsCode: p.hsCode || '',
             }))
           );
         })
@@ -96,8 +148,11 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
           sku: '',
           description: '',
           quantity: 100,
+          quantityText: '100',
           targetPrice: 0,
+          targetPriceText: '',
           unitCode: 'NIU',
+          hsCode: '',
         },
       ]);
     }
@@ -111,8 +166,11 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
         sku: '',
         description: '',
         quantity: 100,
+        quantityText: '100',
         targetPrice: 0,
+        targetPriceText: '',
         unitCode: 'NIU',
+        hsCode: '',
       },
     ]);
   };
@@ -126,18 +184,21 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
     const selected = inventoryProducts.find((p) => p.id === productId);
     const updated = [...items];
     if (selected) {
+      const price = Number(selected.costPrice) || 0;
       updated[index] = {
         ...updated[index],
         productId: selected.id,
         sku: selected.sku,
         description: selected.description,
         unitCode: selected.unitCode || 'NIU',
-        targetPrice: selected.costPrice || 0,
+        targetPrice: price,
+        targetPriceText: price > 0 ? String(price) : '',
+        hsCode: selected.hsCode || '',
       };
 
-      // Si el título está vacío, sugerir uno
+      // Si el título está vacío, sugerir uno dentro del límite de 100 caracteres
       if (!title.trim()) {
-        setTitle(`Importación ${selected.sku} — ${selected.description.substring(0, 45)}`);
+        setTitle(`Importación ${selected.sku} — ${selected.description.substring(0, 45)}`.slice(0, 100));
       }
     } else {
       updated[index] = {
@@ -145,6 +206,7 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
         productId: '',
         sku: '',
         description: '',
+        hsCode: '',
       };
     }
     setItems(updated);
@@ -156,33 +218,99 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
     setItems(updated);
   };
 
+  const handlePositiveNumberChange = (
+    index: number,
+    field: 'quantity' | 'targetPrice',
+    rawValue: string,
+  ) => {
+    const isQuantity = field === 'quantity';
+    const text = sanitizePositiveNumericString(rawValue, {
+      maxIntegerDigits: 7,
+      maxDecimals: 4,
+      max: isQuantity ? CUSTOMS_NUMERIC_LIMITS.MAX_QUANTITY : CUSTOMS_NUMERIC_LIMITS.MAX_UNIT_PRICE,
+    });
+    const updated = [...items];
+    updated[index] = {
+      ...updated[index],
+      [field]: parseNumericText(text),
+      [isQuantity ? 'quantityText' : 'targetPriceText']: text,
+    };
+    setItems(updated);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    const validItems = items.filter((it) => it.description.trim() && it.quantity > 0);
-    if (validItems.length === 0) {
-      setError('Debes especificar al menos un producto a importar con cantidad mayor a 0.');
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      setError('El título del requerimiento / proyecto es obligatorio.');
+      return;
+    }
+    if (trimmedTitle.length > 100) {
+      setError('El título del requerimiento / proyecto no puede exceder los 100 caracteres.');
       return;
     }
 
-    const finalTitle = title.trim() || `Importación Lote ${validItems[0].sku || validItems[0].description}`;
+    if (!targetIncoterm.trim() || !targetCurrency.trim()) {
+      setError('Debes seleccionar el Incoterm objetivo y la moneda objetivo.');
+      return;
+    }
+
+    if (items.length === 0) {
+      setError('Debes incluir al menos un producto a cotizar.');
+      return;
+    }
+
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      if (!it.description.trim()) {
+        setError(`Completa la descripción comercial del producto #${i + 1}.`);
+        return;
+      }
+      if (!(Number(it.quantity) > 0) || Number(it.quantity) > CUSTOMS_NUMERIC_LIMITS.MAX_QUANTITY) {
+        setError(`La cantidad solicitada del producto #${i + 1} debe ser mayor a 0 y no superar 9,999,999.`);
+        return;
+      }
+      if (!(Number(it.targetPrice) > 0) || Number(it.targetPrice) > CUSTOMS_NUMERIC_LIMITS.MAX_UNIT_PRICE) {
+        setError(`Ingresa el precio Target ($ FOB) mayor a 0 (máx. 9,999,999.99) para el producto #${i + 1}.`);
+        return;
+      }
+      const cleanHs = it.hsCode.replace(/[.\-\s]/g, '').trim();
+      if (cleanHs && !/^\d{10}$/.test(cleanHs)) {
+        setError(`La partida arancelaria del producto #${i + 1} debe tener 10 dígitos numéricos (ej. 3208100000).`);
+        return;
+      }
+    }
+
+    const trimmedNotes = notes.trim();
+    if (!trimmedNotes) {
+      setError('Las notas / especificaciones técnicas y requisitos de calidad son obligatorias.');
+      return;
+    }
+    if (trimmedNotes.length > 150) {
+      setError('Las notas / especificaciones técnicas no pueden exceder los 150 caracteres.');
+      return;
+    }
 
     try {
       const res = await createMutation.mutateAsync({
-        title: finalTitle,
-        targetIncoterm,
-        targetCurrency,
-        notes: notes.trim() || undefined,
-        items: validItems.map((it) => ({
-          productId: it.productId || undefined,
-          sku: it.sku || undefined,
-          description: it.description.trim(),
-          quantity: Number(it.quantity),
-          targetPrice: Number(it.targetPrice) || undefined,
-          unitCode: it.unitCode || 'NIU',
-          hsCode: it.hsCode || undefined,
-        })),
+        title: trimmedTitle,
+        targetIncoterm: targetIncoterm.trim(),
+        targetCurrency: targetCurrency.trim(),
+        notes: trimmedNotes,
+        items: items.map((it) => {
+          const cleanHs = it.hsCode.replace(/[.\-\s]/g, '').trim();
+          return {
+            productId: it.productId || undefined,
+            sku: it.sku || undefined,
+            description: it.description.trim(),
+            quantity: Number(it.quantity),
+            targetPrice: Number(it.targetPrice),
+            unitCode: it.unitCode || 'NIU',
+            hsCode: cleanHs || undefined,
+          };
+        }),
       });
 
       setTitle('');
@@ -197,7 +325,7 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto text-xs">
+      <DialogContent className="max-w-5xl w-[95vw] max-h-[90vh] overflow-y-auto text-xs">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base font-bold text-primary">
             <FileQuestion className="h-4 w-4" />
@@ -219,39 +347,51 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
           {/* Título y condiciones generales */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="sm:col-span-3">
-              <label className="font-semibold block mb-1">Título del Requerimiento / Proyecto *</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="font-semibold block">Título del Requerimiento / Proyecto *</label>
+                <span className={`text-[10px] font-mono ${title.trim().length > 100 ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
+                  {title.length}/100
+                </span>
+              </div>
               <Input
                 placeholder="ej. Importación 500 Cajas Porcelanato Carrara White 60x60"
                 value={title}
-                onChange={(e) => setTitle(e.target.value)}
+                onChange={(e) => setTitle(e.target.value.slice(0, 100))}
+                maxLength={100}
+                required
                 className="h-8 text-xs font-medium"
               />
             </div>
 
             <div>
-              <label className="font-semibold block mb-1">Incoterm Objetivo</label>
+              <label className="font-semibold block mb-1">Incoterm Objetivo *</label>
               <select
                 value={targetIncoterm}
                 onChange={(e) => setTargetIncoterm(e.target.value)}
+                required
                 className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background font-medium"
               >
-                <option value="FOB">FOB (Recomendado)</option>
-                <option value="EXW">EXW (Fábrica en origen)</option>
-                <option value="CIF">CIF (Costo, flete y seguro)</option>
-                <option value="CFR">CFR (Costo y flete)</option>
+                {incotermOptions.map((inc) => (
+                  <option key={inc.code} value={inc.code}>
+                    {inc.code} — {inc.name}
+                  </option>
+                ))}
               </select>
             </div>
 
             <div>
-              <label className="font-semibold block mb-1">Moneda Objetivo</label>
+              <label className="font-semibold block mb-1">Moneda Objetivo *</label>
               <select
                 value={targetCurrency}
                 onChange={(e) => setTargetCurrency(e.target.value)}
+                required
                 className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background font-medium"
               >
-                <option value="USD">USD — Dólar Americano</option>
-                <option value="EUR">EUR — Euro</option>
-                <option value="CNY">CNY — Yuan Chino</option>
+                {currencyOptions.map((cur) => (
+                  <option key={cur.code} value={cur.code}>
+                    {cur.code} — {cur.name}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -291,10 +431,10 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
               {items.map((item, idx) => (
                 <div
                   key={idx}
-                  className="grid grid-cols-12 gap-2.5 items-center bg-card p-2.5 rounded-md border shadow-2xs"
+                  className="grid grid-cols-12 sm:grid-cols-[1.4fr_1.4fr_105px_110px_130px_36px] gap-2.5 items-center bg-card p-2.5 rounded-md border shadow-2xs"
                 >
                   {/* Selector de producto del inventario */}
-                  <div className="col-span-12 sm:col-span-4">
+                  <div className="col-span-12 sm:col-span-1">
                     <label className="text-[11px] text-muted-foreground font-semibold block mb-1">
                       Producto / SKU
                     </label>
@@ -313,9 +453,9 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
                   </div>
 
                   {/* Descripción editable */}
-                  <div className="col-span-12 sm:col-span-3">
+                  <div className="col-span-12 sm:col-span-1">
                     <label className="text-[11px] text-muted-foreground font-semibold block mb-1">
-                      Descripción del Ítem
+                      Descripción del Ítem *
                     </label>
                     <Input
                       placeholder="Descripción comercial"
@@ -327,34 +467,56 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
                   </div>
 
                   {/* Cantidad solicitada */}
-                  <div className="col-span-6 sm:col-span-2">
+                  <div className="col-span-4 sm:col-span-1">
                     <label className="text-[11px] text-muted-foreground font-semibold block mb-1">
-                      Cant. Solicitada
+                      Cant. Solicitada *
                     </label>
                     <Input
-                      type="number"
-                      step="any"
-                      min="1"
-                      value={item.quantity}
-                      onChange={(e) => handleItemChange(idx, 'quantity', parseFloat(e.target.value) || 0)}
+                      type="text"
+                      inputMode="decimal"
+                      value={item.quantityText}
+                      onKeyDown={(e) => blockInvalidNumericKeys(e)}
+                      onPaste={(e) => blockInvalidNumericPaste(e)}
+                      onChange={(e) => handlePositiveNumberChange(idx, 'quantity', e.target.value)}
                       className="h-8 text-xs text-right font-bold font-mono"
                       required
                     />
                   </div>
 
                   {/* Precio FOB Objetivo */}
-                  <div className="col-span-5 sm:col-span-2">
+                  <div className="col-span-4 sm:col-span-1">
                     <label className="text-[11px] text-muted-foreground font-semibold block mb-1">
-                      Target ($ FOB)
+                      Target ($ FOB) *
                     </label>
                     <Input
-                      type="number"
-                      step="0.01"
-                      min="0"
+                      type="text"
+                      inputMode="decimal"
                       placeholder="0.00"
-                      value={item.targetPrice || ''}
-                      onChange={(e) => handleItemChange(idx, 'targetPrice', parseFloat(e.target.value) || 0)}
+                      value={item.targetPriceText}
+                      onKeyDown={(e) => blockInvalidNumericKeys(e)}
+                      onPaste={(e) => blockInvalidNumericPaste(e)}
+                      onChange={(e) => handlePositiveNumberChange(idx, 'targetPrice', e.target.value)}
                       className="h-8 text-xs text-right font-mono"
+                      required
+                    />
+                  </div>
+
+                  {/* Partida Arancelaria SPN */}
+                  <div className="col-span-3 sm:col-span-1">
+                    <label className="text-[11px] text-muted-foreground font-semibold block mb-1">
+                      Partida (SPN)
+                    </label>
+                    <Input
+                      type="text"
+                      inputMode="numeric"
+                      aria-label={`Partida arancelaria ítem ${idx + 1}`}
+                      placeholder="ej. 3208100000"
+                      maxLength={13}
+                      value={item.hsCode}
+                      onChange={(e) =>
+                        handleItemChange(idx, 'hsCode', e.target.value.replace(/[^\d.]/g, '').slice(0, 13))
+                      }
+                      className="h-8 text-xs font-mono"
                     />
                   </div>
 
@@ -379,12 +541,19 @@ export const NewQuotationModal: React.FC<NewQuotationModalProps> = ({
 
           {/* Especificaciones y requerimientos técnicos */}
           <div>
-            <label className="font-semibold block mb-1">Notas / Especificaciones Técnicas y Requisitos de Calidad</label>
+            <div className="flex items-center justify-between mb-1">
+              <label className="font-semibold block">Notas / Especificaciones Técnicas y Requisitos de Calidad *</label>
+              <span className={`text-[10px] font-mono ${notes.trim().length > 150 ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
+                {notes.length}/150
+              </span>
+            </div>
             <textarea
               rows={2}
               placeholder="Especificaciones requeridas (ej. norma ISO, porcentaje de absorción de agua, espesor, empaque paletizado, etc.)..."
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => setNotes(e.target.value.slice(0, 150))}
+              maxLength={150}
+              required
               className="w-full p-2 text-xs rounded-md border border-input bg-background font-normal resize-none"
             />
           </div>

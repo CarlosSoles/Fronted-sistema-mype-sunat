@@ -21,6 +21,9 @@ export interface TreasuryAccount {
   name: string;
   kind: 'CAJA' | 'BANCO';
   currency: string;
+  bankCode?: string;
+  bankName?: string;
+  accountNumber?: string;
   isActive: boolean;
 }
 
@@ -343,6 +346,10 @@ export const accountingApi = {
     code: string;
     name: string;
     kind?: 'CAJA' | 'BANCO';
+    currency?: string;
+    bankCode?: string;
+    bankName?: string;
+    accountNumber?: string;
   }): Promise<TreasuryAccount> => {
     const { data } = await apiClient.post<TreasuryAccount>('/accounting/treasury-accounts', payload);
     return data;
@@ -350,7 +357,15 @@ export const accountingApi = {
 
   updateTreasuryAccount: async (
     id: string,
-    payload: { name?: string; kind?: 'CAJA' | 'BANCO'; isActive?: boolean },
+    payload: {
+      name?: string;
+      kind?: 'CAJA' | 'BANCO';
+      currency?: string;
+      bankCode?: string;
+      bankName?: string;
+      accountNumber?: string;
+      isActive?: boolean;
+    },
   ): Promise<TreasuryAccount> => {
     const { data } = await apiClient.put<TreasuryAccount>(`/accounting/treasury-accounts/${id}`, payload);
     return data;

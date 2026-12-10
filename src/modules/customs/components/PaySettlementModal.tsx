@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Dialog,
@@ -20,6 +20,7 @@ interface PaySettlementModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (settlementId: string, payload: PaySettlementPayload) => Promise<unknown>;
+  onSendToPayables?: (settlementId: string) => Promise<unknown>;
 }
 
 const getCuotaLabel = (type: string) => {
@@ -34,13 +35,25 @@ export const PaySettlementModal: React.FC<PaySettlementModalProps> = ({
   isOpen,
   onClose,
   onSubmit,
+  onSendToPayables,
 }) => {
-  const [activeTab, setActiveTab] = useState<'SEND_COMPRAS' | 'DIRECT_BANK'>('SEND_COMPRAS');
+  const alreadyInCompras = settlement?.status === 'GARANTIZADA';
+  const [activeTab, setActiveTab] = useState<'SEND_COMPRAS' | 'DIRECT_BANK'>(
+    alreadyInCompras ? 'DIRECT_BANK' : 'SEND_COMPRAS'
+  );
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(settlement?.status === 'GARANTIZADA' ? 'DIRECT_BANK' : 'SEND_COMPRAS');
+      setFormError(null);
+      setSuccessNote(null);
+    }
+  }, [isOpen, settlement?.id, settlement?.status]);
   const [bankCode, setBankCode] = useState('002');
   const [opNumber, setOpNumber] = useState('');
   const [paidAt, setPaidAt] = useState(new Date().toISOString().slice(0, 16));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successNote, setSuccessNote] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const { data: banks = [] } = useQuery({
     queryKey: ['customs', 'catalogs', 'banks'],
@@ -52,32 +65,32 @@ export const PaySettlementModal: React.FC<PaySettlementModalProps> = ({
   const handleSendToCompras = async () => {
     setIsSubmitting(true);
     setSuccessNote(null);
+    setFormError(null);
     try {
-      const cdaCode = settlement.cda_number || settlement.settlement_number || 'CDA-SUNAT';
-      // 1. Crear la Cuenta por Pagar en el módulo de Compras a nombre de SUNAT
-      await inventoryPurchasesApi.createManualPayable({
-        supplierName: 'SUNAT - SUPERINTENDENCIA NACIONAL DE ADUANAS',
-        supplierDocNumber: '20131312955',
-        description: `Liquidación de Tributos DAM (CDA: ${cdaCode}) · ${getCuotaLabel(settlement.settlement_type)}`,
-        amount: Number(settlement.amount_pen || 0),
-        currencyCode: 'PEN',
-        issueDate: new Date().toISOString().slice(0, 10),
-      });
-
-      // 2. Registrar el pago de la liquidación aduanera vinculada a Compras
-      await onSubmit(settlement.id, {
-        bank_code: '018', // Banco de la Nación / Recaudadora SUNAT
-        bank_operation_number: `CXP-SUNAT-${cdaCode}`,
-        paid_at: new Date().toISOString(),
-      });
-
-      setSuccessNote('¡CDA enviado exitosamente a Cuentas por Pagar (Compras) y liquidación sincronizada!');
+      if (onSendToPayables) {
+        const res = (await onSendToPayables(settlement.id)) as { message?: string } | undefined;
+        setSuccessNote(
+          res?.message ||
+            'CDA enviado a Cuentas por Pagar (Compras). Se marcará PAGADA al confirmar el pago en Compras.'
+        );
+      } else {
+        const cdaCode = settlement.cda_number || settlement.settlement_number || 'CDA-SUNAT';
+        await inventoryPurchasesApi.createManualPayable({
+          supplierName: 'SUNAT - SUPERINTENDENCIA NACIONAL DE ADUANAS',
+          supplierDocNumber: '20131312955',
+          description: `Liquidación de Tributos DAM (CDA: ${cdaCode}) · ${getCuotaLabel(settlement.settlement_type)}`,
+          amount: Number(settlement.amount_pen || 0),
+          currencyCode: 'PEN',
+          issueDate: new Date().toISOString().slice(0, 10),
+        });
+        setSuccessNote('CDA enviado a Cuentas por Pagar (Compras).');
+      }
       setTimeout(() => {
         setSuccessNote(null);
         onClose();
       }, 1400);
     } catch (err: any) {
-      alert(err.response?.data?.message || err.message || 'Error al enviar CDA a Compras.');
+      setFormError(err.response?.data?.message || err.message || 'Error al enviar CDA a Compras.');
     } finally {
       setIsSubmitting(false);
     }
@@ -85,16 +98,32 @@ export const PaySettlementModal: React.FC<PaySettlementModalProps> = ({
 
   const handleDirectSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!opNumber) return;
+    setFormError(null);
+    const cleanOp = opNumber.trim().replace(/\s+/g, '');
+    if (cleanOp.length < 4) {
+      setFormError('El N° de Operación Bancaria debe tener al menos 4 caracteres sin espacios.');
+      return;
+    }
+    if (!paidAt || Number.isNaN(new Date(paidAt).getTime())) {
+      setFormError('Ingresa una fecha y hora válida de cancelación.');
+      return;
+    }
+    if (new Date(paidAt).getTime() > Date.now() + 5 * 60 * 1000) {
+      setFormError('La fecha de cancelación no puede ser futura.');
+      return;
+    }
 
     setIsSubmitting(true);
     try {
       await onSubmit(settlement.id, {
         bank_code: bankCode,
-        bank_operation_number: opNumber,
+        bank_operation_number: cleanOp.toUpperCase(),
         paid_at: new Date(paidAt).toISOString(),
       });
+      setOpNumber('');
       onClose();
+    } catch (err: any) {
+      setFormError(err.response?.data?.message || err.message || 'No se pudo registrar el pago bancario.');
     } finally {
       setIsSubmitting(false);
     }
@@ -114,6 +143,11 @@ export const PaySettlementModal: React.FC<PaySettlementModalProps> = ({
           <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 rounded-lg text-xs flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{successNote}</span>
+          </div>
+        )}
+        {formError && (
+          <div className="p-2.5 bg-destructive/10 border border-destructive/30 text-destructive rounded-lg text-xs">
+            {formError}
           </div>
         )}
 
@@ -173,7 +207,7 @@ export const PaySettlementModal: React.FC<PaySettlementModalProps> = ({
                 Sincronización con Módulo de Compras y Tesorería
               </p>
               <p className="text-[11px] text-muted-foreground">
-                Se enviará la obligación tributaria por <strong>{formatCurrency(settlement.amount_pen ?? 0, 'PEN')}</strong> directamente a las Cuentas por Pagar (CxP) de Compras con proveedor <strong>SUNAT (20131312955)</strong>. Al registrarse, se autoriza el Levante Aduanero para proceder al almacén.
+                Se creará la obligación por <strong>{formatCurrency(Number(settlement.amount_pen ?? 0), 'PEN')}</strong> en Cuentas por Pagar (Compras) con proveedor <strong>SUNAT (20131312955)</strong>. La cuota quedará en estado <strong>EN CXP COMPRAS</strong> hasta que Tesorería/Compras registre el pago real, momento en que pasará automáticamente a <strong>PAGADA</strong>.
               </p>
             </div>
 
@@ -185,10 +219,14 @@ export const PaySettlementModal: React.FC<PaySettlementModalProps> = ({
                 type="button"
                 size="sm"
                 onClick={handleSendToCompras}
-                disabled={isSubmitting}
+                disabled={isSubmitting || alreadyInCompras}
                 className="gap-1.5 bg-primary font-semibold"
               >
-                {isSubmitting ? 'Enviando a Compras...' : '🚢 Enviar CDA a Cuentas por Pagar (Compras)'}
+                {alreadyInCompras
+                  ? 'Ya enviado a CxP Compras'
+                  : isSubmitting
+                    ? 'Enviando a Compras...'
+                    : '🚢 Enviar CDA a Cuentas por Pagar (Compras)'}
               </Button>
             </DialogFooter>
           </div>
