@@ -398,7 +398,7 @@ export const AddProformaModal: React.FC<AddProformaModalProps> = ({
     const isQuantity = field === 'quantity';
     const text = sanitizePositiveNumericString(raw, {
       maxIntegerDigits: 7,
-      maxDecimals: isQuantity ? 4 : 4,
+      maxDecimals: 4,
       max: isQuantity ? CUSTOMS_NUMERIC_LIMITS.MAX_QUANTITY : CUSTOMS_NUMERIC_LIMITS.MAX_UNIT_PRICE,
     });
     const updated = [...items];
