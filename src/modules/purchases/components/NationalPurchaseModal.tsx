@@ -11,7 +11,9 @@ import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { purchasesApi } from '../services/purchasesApi';
 import type { CreatePurchasePayload } from '../types/purchases.types';
-import { getRucProveedorError, sanearRuc } from '../validators/rucProveedor';
+import { getRucProveedorError } from '../validators/rucProveedor';
+import { SupplierLookupField } from './SupplierLookupField';
+import type { BusinessPartnerRecord } from '@/modules/customs/services/masterDataApi';
 import { inventoryApi } from '@/modules/inventory/services/inventoryApi';
 import {
   ShoppingBag,
@@ -51,6 +53,9 @@ export const NationalPurchaseModal: React.FC<NationalPurchaseModalProps> = ({
 }) => {
   const [supplierDocNumber, setSupplierDocNumber] = useState('');
   const [supplierName, setSupplierName] = useState('');
+  const [supplierId, setSupplierId] = useState<string | undefined>();
+  /** Factura del proveedor con los precios ya incluyendo IGV (18 %). */
+  const [preciosIncluyenIgv, setPreciosIncluyenIgv] = useState(false);
   const [documentTypeCode, setDocumentTypeCode] = useState('01');
   const [documentSerial, setDocumentSerial] = useState('F001');
   const [documentNumber, setDocumentNumber] = useState('');
@@ -122,12 +127,16 @@ export const NationalPurchaseModal: React.FC<NationalPurchaseModalProps> = ({
   }, [isOpen]);
 
   // Cálculos en tiempo real
-  const netAmount = items.reduce(
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  // Total tecleado: con la bandera de IGV incluido, el costo unitario ya trae el
+  // impuesto y se desagrega aquí; el Kardex siempre recibe el costo sin IGV.
+  const totalTecleado = items.reduce(
     (acc, item) => acc + (Number(item.quantity) || 0) * (Number(item.unitCost) || 0),
     0,
   );
-  const igvAmount = Math.round(netAmount * 0.18 * 100) / 100;
-  const totalAmount = Math.round((netAmount + igvAmount) * 100) / 100;
+  const netAmount = preciosIncluyenIgv ? r2(totalTecleado / 1.18) : totalTecleado;
+  const igvAmount = preciosIncluyenIgv ? r2(totalTecleado - netAmount) : r2(netAmount * 0.18);
+  const totalAmount = preciosIncluyenIgv ? r2(totalTecleado) : r2(netAmount + igvAmount);
 
   const itemConDetraccion = items.find((it) => it.hasDetraction && it.detractionCode);
   const aplicaDetraccion = Boolean(itemConDetraccion && totalAmount > 700);
@@ -209,12 +218,14 @@ export const NationalPurchaseModal: React.FC<NationalPurchaseModalProps> = ({
     const payload: CreatePurchasePayload = {
       supplierDocNumber: supplierDocNumber.trim(),
       supplierName: supplierName.trim(),
+      supplierId,
       documentTypeCode,
       documentSerial: documentSerial.trim().toUpperCase(),
       documentNumber: documentNumber.trim(),
       issueDate,
       warehouseCode,
       currencyCode,
+      pricesIncludeIgv: preciosIncluyenIgv,
       shipmentId: shipmentId.trim() || undefined,
       notes: notes.trim() || undefined,
       items: items.map((it) => ({
@@ -267,44 +278,24 @@ export const NationalPurchaseModal: React.FC<NationalPurchaseModalProps> = ({
               Proveedor Nacional
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label
-                  htmlFor="proveedor-ruc"
-                  className="font-medium text-muted-foreground uppercase text-[11px]"
-                >
-                  RUC del Proveedor *
-                </label>
-                <Input
-                  id="proveedor-ruc"
-                  placeholder="ej: 20601234567"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  maxLength={11}
-                  value={supplierDocNumber}
-                  onChange={(e) => {
-                    setSupplierDocNumber(sanearRuc(e.target.value));
-                    setErrorMessage(null);
-                  }}
-                  onBlur={() => setRucTouched(true)}
-                  aria-invalid={mostrarErrorRuc}
-                  aria-describedby={mostrarErrorRuc ? 'proveedor-ruc-error' : undefined}
-                  className="mt-1 h-8 text-xs font-mono"
-                  required
-                />
-                {mostrarErrorRuc ? (
-                  <p
-                    id="proveedor-ruc-error"
-                    role="alert"
-                    className="mt-1 text-[10px] font-normal normal-case text-destructive"
-                  >
-                    {rucError}
-                  </p>
-                ) : (
-                  <p className="mt-1 text-[10px] font-normal normal-case text-muted-foreground">
-                    11 dígitos, sin letras ni guiones (módulo 11 SUNAT).
-                  </p>
-                )}
-              </div>
+              <SupplierLookupField
+                documento={supplierDocNumber}
+                razonSocial={supplierName}
+                onDocumentoChange={(documento) => {
+                  setSupplierDocNumber(documento);
+                  setSupplierId(undefined);
+                  setErrorMessage(null);
+                }}
+                onElegir={(proveedor: BusinessPartnerRecord) => {
+                  setSupplierDocNumber(proveedor.doc_number);
+                  setSupplierName(proveedor.legal_name);
+                  setSupplierId(proveedor.id);
+                  setRucTouched(false);
+                  setErrorMessage(null);
+                }}
+                errorDocumento={mostrarErrorRuc ? rucError : null}
+                onBlur={() => setRucTouched(true)}
+              />
               <div>
                 <label className="font-medium text-muted-foreground uppercase text-[11px]">
                   Razón Social *
@@ -535,9 +526,19 @@ export const NationalPurchaseModal: React.FC<NationalPurchaseModalProps> = ({
 
             {/* Liquidación de Totales */}
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center pt-2 border-t gap-2 bg-muted/20 p-2 rounded">
-              <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                El costo computable al Kardex excluye el IGV según NIC 2 y SUNAT.
+              <div className="text-[11px] text-muted-foreground flex flex-col gap-1">
+                <label className="flex items-center gap-1.5 text-[11px] font-medium text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={preciosIncluyenIgv}
+                    onChange={(e) => setPreciosIncluyenIgv(e.target.checked)}
+                  />
+                  Los precios del comprobante incluyen IGV
+                </label>
+                <span className="flex items-center gap-1">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  El costo computable al Kardex excluye el IGV según NIC 2 y SUNAT.
+                </span>
               </div>
               <div className="space-y-1 text-right w-full sm:w-64 font-mono text-xs">
                 <div className="flex justify-between text-muted-foreground">
