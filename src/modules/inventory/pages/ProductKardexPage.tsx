@@ -32,26 +32,23 @@ export default function ProductKardexPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const loadCatalog = async () => {
-    try {
-      const res = await inventoryApi.getStockBalances();
-      setCatalog(res.balances || []);
-      if (!initialSku && res.balances && res.balances.length > 0) {
-        const firstSku = res.balances[0].sku;
-        setSkuInput(firstSku);
-        fetchKardex(firstSku);
-      }
-    } catch {
-      // Ignorar error silencioso
-    }
-  };
+  const uniqueCatalogProducts = Array.from(
+    new Map(catalog.map((p) => [p.sku, p])).values()
+  );
 
-  const fetchKardex = async (skuToSearch: string, metodoCosto: 'PROMEDIO' | 'FIFO' = metodo) => {
+  const fetchKardex = async (
+    skuToSearch: string,
+    metodoCosto: 'PROMEDIO' | 'FIFO' = metodo,
+    warehouseCodeFilter: string = warehouseFilter
+  ) => {
     if (!skuToSearch.trim()) return;
     setIsLoading(true);
     setErrorMessage(null);
     try {
-      const data = await inventoryApi.getKardexBySku(skuToSearch.trim().toUpperCase(), { metodo: metodoCosto });
+      const data = await inventoryApi.getKardexBySku(skuToSearch.trim().toUpperCase(), {
+        metodo: metodoCosto,
+        warehouse_code: warehouseCodeFilter !== 'ALL' ? warehouseCodeFilter : undefined,
+      });
       setKardexData(data);
       setSearchParams({ sku: skuToSearch.trim().toUpperCase() });
     } catch (err: any) {
@@ -63,16 +60,48 @@ export default function ProductKardexPage() {
   };
 
   useEffect(() => {
-    loadCatalog();
-    if (initialSku) {
-      fetchKardex(initialSku);
-    }
+    let active = true;
+    const init = async () => {
+      let activeMethod: 'PROMEDIO' | 'FIFO' = 'PROMEDIO';
+      try {
+        const cfg = await inventoryApi.getCostConfig?.();
+        if (cfg?.currentMethod === 'FIFO') {
+          activeMethod = 'FIFO';
+          if (active) setMetodo('FIFO');
+        }
+      } catch {
+        // Usar PROMEDIO si no responde getCostConfig
+      }
+
+      try {
+        const res = await inventoryApi.getStockBalances();
+        if (!active) return;
+        setCatalog(res.balances || []);
+        const targetSku = initialSku || res.balances?.[0]?.sku || '';
+        if (targetSku) {
+          setSkuInput(targetSku);
+          void fetchKardex(targetSku, activeMethod, warehouseFilter);
+        }
+      } catch {
+        if (initialSku && active) {
+          void fetchKardex(initialSku, activeMethod, warehouseFilter);
+        }
+      }
+    };
+    void init();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSku]);
 
-  // Obtener almacenes únicos para el filtro
+  // Obtener almacenes únicos para el filtro (priorizando summary.warehouseBalances para no perder opciones al filtrar)
   const allMovements = kardexData?.movements || [];
   const warehouseOptions = Array.from(
-    new Set(allMovements.map((m) => m.warehouseCode).filter((w): w is string => Boolean(w)))
+    new Set([
+      ...(kardexData?.summary?.warehouseBalances?.map((w) => w.warehouseCode) ?? []),
+      ...allMovements.map((m) => m.warehouseCode),
+    ].filter((w): w is string => Boolean(w)))
   );
 
   const displayedMovements = allMovements.filter((m) => {
@@ -198,7 +227,7 @@ export default function ProductKardexPage() {
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           {/* Selector rápido de catálogo */}
-          {catalog.length > 0 && (
+          {uniqueCatalogProducts.length > 0 && (
             <select
               aria-label="Seleccionar Producto del Catálogo"
               className="h-9 rounded-md border border-input bg-background px-2.5 text-xs font-medium max-w-[220px]"
@@ -206,11 +235,11 @@ export default function ProductKardexPage() {
               onChange={(e) => {
                 const sku = e.target.value;
                 setSkuInput(sku);
-                fetchKardex(sku);
+                void fetchKardex(sku, metodo, warehouseFilter);
               }}
             >
               <option value="">-- Seleccionar Producto --</option>
-              {catalog.map((p) => (
+              {uniqueCatalogProducts.map((p) => (
                 <option key={p.sku} value={p.sku}>
                   {p.sku} · {p.description.slice(0, 30)}
                 </option>
@@ -313,7 +342,9 @@ export default function ProductKardexPage() {
 
             <Card>
               <CardContent className="pt-4">
-                <p className="text-xs text-muted-foreground uppercase font-semibold">Costo Promedio Móvil (CPP)</p>
+                <p className="text-xs text-muted-foreground uppercase font-semibold">
+                  {metodo === 'FIFO' ? 'Costo Unitario FIFO (PEPS)' : 'Costo Promedio Móvil (CPP)'}
+                </p>
                 <p className="text-2xl font-bold mt-1 text-primary font-mono">
                   S/ {currentAverageCost.toFixed(4)}
                 </p>
@@ -340,7 +371,11 @@ export default function ProductKardexPage() {
               <select
                 aria-label="Filtrar movimientos por almacén"
                 value={warehouseFilter}
-                onChange={(e) => setWarehouseFilter(e.target.value)}
+                onChange={(e) => {
+                  const wh = e.target.value;
+                  setWarehouseFilter(wh);
+                  if (skuInput.trim()) void fetchKardex(skuInput, metodo, wh);
+                }}
                 className="h-8 rounded-md border border-input bg-background px-2 text-xs font-medium"
               >
                 <option value="ALL">Todos los Almacenes (Consolidado)</option>
@@ -391,7 +426,7 @@ export default function ProductKardexPage() {
 
                   {/* Saldo */}
                   <th className="p-2 text-right">Cantidad</th>
-                  <th className="p-2 text-right">Promedio Móvil</th>
+                  <th className="p-2 text-right">{metodo === 'FIFO' ? 'Costo FIFO' : 'Promedio Móvil'}</th>
                   <th className="p-2 text-right font-bold">Total Valuado</th>
                 </tr>
               </thead>

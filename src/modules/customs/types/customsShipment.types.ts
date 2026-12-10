@@ -116,7 +116,10 @@ export interface CustomsShipmentSummary {
   currency_code: string;
   transport_mode: TransportMode;
   origin_country_code: string;
+  origin_port?: string;
   destination_customs: string;
+  destination_port?: string;
+  transport_doc_number?: string;
   customs_broker_id?: string;
   broker_name?: string;
   etd_date?: string;
@@ -150,6 +153,15 @@ export interface CreateShipmentPayload {
   etd_date?: string;
   eta_date?: string;
   order_reference?: string;
+}
+
+export interface UpdateShipmentPayload {
+  bl_number?: string;
+  issuer_name?: string;
+  customs_broker_id?: string | null;
+  destination_customs?: string;
+  etd_date?: string | null;
+  eta_date?: string | null;
 }
 
 export interface AddDocumentPayload {

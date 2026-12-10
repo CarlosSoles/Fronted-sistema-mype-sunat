@@ -1,5 +1,6 @@
 import { formatearReferenciaDocumento, numeroDocumentoSinSerie } from '../lib/documentReference';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Page, PageHeader, Button, Card, Input, Badge } from '@/components/ui';
 import {
@@ -30,6 +31,7 @@ const money = (n: number) =>
 type KardexTab = 'stock' | 'cash' | 'consolidated';
 
 export default function InventoryKardexPage() {
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState<KardexTab>('stock');
 
   // Filtros de Kardex Valorizado
@@ -47,6 +49,13 @@ export default function InventoryKardexPage() {
     end_date: today(),
     direction: '',
   });
+
+  const isStockDateRangeInvalid = Boolean(
+    filters.start_date && filters.end_date && filters.start_date > filters.end_date
+  );
+  const isCashDateRangeInvalid = Boolean(
+    cashFilters.start_date && cashFilters.end_date && cashFilters.start_date > cashFilters.end_date
+  );
 
   // Query 1: Kardex Valorizado (Stock - PLE 13.1)
   const kardex = useQuery({
@@ -67,7 +76,7 @@ export default function InventoryKardexPage() {
         end_date: filters.end_date || undefined,
         operation: filters.operation || undefined,
       }),
-    enabled: activeTab === 'stock',
+    enabled: activeTab === 'stock' && !isStockDateRangeInvalid,
   });
 
   // Query 2: Caja y Bancos (Dinero - § 8.2)
@@ -79,7 +88,7 @@ export default function InventoryKardexPage() {
         end_date: cashFilters.end_date || undefined,
         direction: cashFilters.direction || undefined,
       }),
-    enabled: activeTab === 'cash',
+    enabled: activeTab === 'cash' && !isCashDateRangeInvalid,
   });
 
   // Query 3: Consolidado (Resumen - § 8.2)
@@ -215,6 +224,15 @@ export default function InventoryKardexPage() {
         description="Gestión oficial PLE 13.1, control de flujos de dinero en tesorería y consolidado de existencias valorizadas."
       >
         <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/accounting/ple')}
+            className="gap-1.5"
+          >
+            <BookOpen className="h-3.5 w-3.5" />
+            PLE 12.1 / 13.1
+          </Button>
           {activeTab === 'stock' && (
             <Button
               variant="outline"
@@ -324,8 +342,8 @@ export default function InventoryKardexPage() {
                   />
                   <datalist id="kardex-catalog-skus">
                     {catalogList.map((p) => (
-                      <option key={p.sku} value={p.sku}>
-                        {p.sku} · {p.description}
+                      <option key={`${p.warehouseCode || 'ALM-01'}-${p.sku}`} value={p.sku}>
+                        {p.warehouseCode || 'ALM-01'} · {p.sku} · {p.description}
                       </option>
                     ))}
                   </datalist>
@@ -383,6 +401,30 @@ export default function InventoryKardexPage() {
               </div>
             </div>
           </Card>
+
+          {isStockDateRangeInvalid && (
+            <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              La fecha inicial (&quot;Desde&quot;) no puede ser posterior a la fecha final (&quot;Hasta&quot;).
+            </div>
+          )}
+
+          {kardex.isError && !isStockDateRangeInvalid && (
+            <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              No se pudo consultar el Kardex valorizado. Verifica los filtros seleccionados.
+            </div>
+          )}
+
+          {data?.truncated && (
+            <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+              Se muestran los primeros {movements.length} movimientos de {data.totals.count} encontrados. Acota el rango de fechas o filtra por SKU para ver el detalle completo.
+            </div>
+          )}
+
+          {data?.isFilteredByOperationOrDocument && (
+            <div className="rounded-md border border-blue-500/30 bg-blue-500/10 p-3 text-xs text-blue-700 dark:text-blue-300">
+              Filtro por tipo de operación/documento activo: los totales de entradas y salidas corresponden únicamente a los movimientos filtrados.
+            </div>
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Card className="p-4">
@@ -592,6 +634,18 @@ export default function InventoryKardexPage() {
               </div>
             </div>
           </Card>
+
+          {isCashDateRangeInvalid && (
+            <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              La fecha inicial (&quot;Desde&quot;) no puede ser posterior a la fecha final (&quot;Hasta&quot;) en Caja y Bancos.
+            </div>
+          )}
+
+          {cash.isError && !isCashDateRangeInvalid && (
+            <div role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              No se pudieron cargar los movimientos de Caja y Bancos.
+            </div>
+          )}
 
           {/* Tarjetas de Tesorería */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

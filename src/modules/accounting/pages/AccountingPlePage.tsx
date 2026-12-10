@@ -4,6 +4,7 @@ import { Button, Card, Page, PageHeader } from '@/components/ui';
 import { Download, FileCheck2, Loader2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { apiClient } from '@/lib/axios';
+import { InventoryPleBooksSection } from '@/modules/inventory/components/InventoryPleBooksSection';
 
 export default function AccountingPlePage() {
   const { activeCompany, user } = useAuthStore();
@@ -254,6 +255,8 @@ export default function AccountingPlePage() {
         </div>
         {validacion.issues.length === 0 ? <p className="text-xs text-muted-foreground">El libro está listo para exportar.</p> : <ul className="space-y-1 text-xs">{validacion.issues.slice(0, 50).map((i, idx) => <li key={idx} className={i.severity === 'error' ? 'text-destructive' : 'text-amber-500'}>{i.document} · {i.field}: {i.message}</li>)}</ul>}
       </Card> : null}
+
+      <InventoryPleBooksSection />
     </Page>
   );
 }

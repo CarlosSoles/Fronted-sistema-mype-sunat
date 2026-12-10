@@ -8,17 +8,17 @@ import {
 export const useCustomsSettlements = (declarationId?: string) => {
   const queryClient = useQueryClient();
 
-  const pendingSettlementsQuery = useQuery<CustomsSettlementRecord[]>({
-    queryKey: ['customs-settlements', 'pending'],
-    queryFn: customsDeclarationsApi.getPendingSettlements,
-    staleTime: 1000 * 60 * 5,
+  const allSettlementsQuery = useQuery<CustomsSettlementRecord[]>({
+    queryKey: ['customs-settlements', 'all'],
+    queryFn: customsDeclarationsApi.getAllSettlements,
+    staleTime: 1000 * 60 * 2,
     enabled: !declarationId,
   });
 
   const declarationSettlementsQuery = useQuery<CustomsSettlementRecord[]>({
     queryKey: ['customs-settlements', 'declaration', declarationId],
     queryFn: () => customsDeclarationsApi.getSettlementsByDeclaration(declarationId!),
-    staleTime: 1000 * 60 * 5,
+    staleTime: 1000 * 60 * 2,
     enabled: Boolean(declarationId),
   });
 
@@ -31,28 +31,50 @@ export const useCustomsSettlements = (declarationId?: string) => {
       customsDeclarationsApi.paySettlement(settlementId, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['customs-settlements'] });
+      queryClient.invalidateQueries({ queryKey: ['customs-shipments'] });
       queryClient.invalidateQueries({ queryKey: ['customs-shipment'] });
       queryClient.invalidateQueries({ queryKey: ['customs-declarations'] });
+      queryClient.invalidateQueries({ queryKey: ['customs-declarations-list'] });
+      queryClient.invalidateQueries({ queryKey: ['customs', 'landed-cost', 'eligible-shipments'] });
+    },
+  });
+
+  const sendToPayablesMutation = useMutation<
+    { payable_id: string; payable_number: string; status: string; message: string },
+    Error,
+    string
+  >({
+    mutationFn: (settlementId) => customsDeclarationsApi.sendSettlementToPayables(settlementId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['customs-settlements'] });
+      queryClient.invalidateQueries({ queryKey: ['customs-declarations'] });
+      queryClient.invalidateQueries({ queryKey: ['customs-declarations-list'] });
+      queryClient.invalidateQueries({ queryKey: ['customs-shipments'] });
+      queryClient.invalidateQueries({ queryKey: ['purchases-module-list'] });
+      queryClient.invalidateQueries({ queryKey: ['purchase-payables'] });
     },
   });
 
   const settlements = declarationId
     ? declarationSettlementsQuery.data ?? []
-    : pendingSettlementsQuery.data ?? [];
+    : allSettlementsQuery.data ?? [];
 
   const isLoading = declarationId
     ? declarationSettlementsQuery.isLoading
-    : pendingSettlementsQuery.isLoading;
+    : allSettlementsQuery.isLoading;
 
   return {
     settlements,
     isLoading,
     refetch: declarationId
       ? declarationSettlementsQuery.refetch
-      : pendingSettlementsQuery.refetch,
+      : allSettlementsQuery.refetch,
     paySettlement: (settlementId: string, payload: PaySettlementPayload) =>
       paySettlementMutation.mutateAsync({ settlementId, payload }),
-    isPaying: paySettlementMutation.isPending,
+    sendToPayables: (settlementId: string) =>
+      sendToPayablesMutation.mutateAsync(settlementId),
+    isPaying: paySettlementMutation.isPending || sendToPayablesMutation.isPending,
     paymentResult: paySettlementMutation.data,
+    sendResult: sendToPayablesMutation.data,
   };
 };

@@ -11,6 +11,7 @@ export interface ImportOrderItemPayload {
 
 export interface CreateImportOrderPayload {
   orderNumber?: string;
+  quotationId?: string;
   supplierName: string;
   supplierCountry?: string;
   supplierTaxId?: string;
@@ -112,6 +113,7 @@ export interface StageChecklistItem {
 export interface ImportOrderRecord {
   id: string;
   orderNumber: string;
+  quotationId?: string | null;
   supplierName: string;
   supplierCountry: string;
   supplierTaxId?: string | null;
@@ -136,6 +138,11 @@ export interface ImportOrderRecord {
   currentStageIndex: number;
   status: string;
   proformaNumber?: string | null;
+  purchaseDocNumber?: string | null;
+  purchaseDocUrl?: string | null;
+  paidAmount?: number;
+  purchaseConfirmedAt?: string | null;
+  purchaseConfirmedBy?: string | null;
   notes?: string | null;
   responsible?: string | null;
   shipment?: { id: string; shipment_number: string; status: string } | null;

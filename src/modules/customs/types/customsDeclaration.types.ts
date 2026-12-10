@@ -58,12 +58,21 @@ export interface CustomsSettlementRecord {
   bank_operation_number?: string;
   voucher_storage_url?: string;
   cda_number?: string; // Código de Documento Aduanero (14 dígitos)
+  declaration?: {
+    id?: string;
+    dua_number?: string;
+    numeration_date?: string;
+    channel?: CustomsChannel;
+    shipment_id?: string;
+  };
 }
 
 export interface CustomsDeclarationRecord {
   id: string;
   company_id: string;
   shipment_id: string;
+  shipment_number?: string;
+  shipment_status?: string;
   dua_number: string; // Formato 118-2026-10-123456
   customs_code: string; // 118, 235, 370
   declaration_year: number;
@@ -84,6 +93,8 @@ export interface CustomsDeclarationRecord {
   total_igv_pen: number;
   total_ipm_pen: number;
   total_perception_pen: number;
+  total_customs_taxes_pen?: number;
+  pending_debt_pen?: number;
   has_article_160_guarantee: boolean;
   version: number;
   created_at: string;
@@ -114,6 +125,15 @@ export interface RegisterDuaWizardItemPayload {
 
 export interface RegisterDuaWizardPayload {
   shipment_id: string;
+  shipment_number?: string;
+  shipment_status?: string;
+  transport_mode?: string;
+  etd_date?: string;
+  has_inherited_bl?: boolean;
+  has_order_items?: boolean;
+  supplier_name?: string;
+  order_number?: string;
+  broker_name?: string;
   customs_code: string;
   declaration_year: number;
   correlative_number: string;

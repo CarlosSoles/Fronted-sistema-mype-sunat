@@ -25,8 +25,16 @@ export interface AddProformaPayload {
   paymentTerms?: string;
   validityDate?: string;
   notes?: string;
+  documentName: string;
+  documentMimeType: string;
+  documentSizeBytes: number;
+  documentData: string;
   items: ProformaItemPayload[];
 }
+
+export type UpdateProformaPayload = Partial<AddProformaPayload> & {
+  rejectionReason?: string;
+};
 
 export interface ProformaItemRecord {
   id: string;
@@ -62,6 +70,10 @@ export interface ProformaRecord {
   status: 'EN_EVALUACION' | 'GANADORA' | 'DESCARTADA_EN_CARTERA';
   rejectionReason?: string | null;
   notes?: string | null;
+  hasDocument?: boolean;
+  documentName?: string | null;
+  documentMimeType?: string | null;
+  documentSizeBytes?: number | null;
   createdAt: string;
   items: ProformaItemRecord[];
 }
@@ -95,6 +107,7 @@ export interface ImportQuotationRecord {
   targetCurrency?: string;
   status: 'EN_NEGOCIACION' | 'ADJUDICADA' | 'CANCELADA';
   awardedProformaId?: string | null;
+  awardReason?: string | null;
   notes?: string | null;
   items?: QuotationItemRecord[];
   createdAt: string;
@@ -142,7 +155,7 @@ export const importQuotationsApi = {
     return data;
   },
 
-  updateProforma: async (quotationId: string, proformaId: string, payload: Partial<AddProformaPayload> & { rejectionReason?: string }) => {
+  updateProforma: async (quotationId: string, proformaId: string, payload: UpdateProformaPayload) => {
     const { data } = await apiClient.put<ProformaRecord>(`${BASE}/${quotationId}/proformas/${proformaId}`, payload);
     return data;
   },
@@ -151,12 +164,21 @@ export const importQuotationsApi = {
     await apiClient.delete(`${BASE}/${quotationId}/proformas/${proformaId}`);
   },
 
-  awardProforma: async (quotationId: string, proformaId: string) => {
+  getProformaDocumentBlob: async (quotationId: string, proformaId: string) => {
+    const { data } = await apiClient.get<Blob>(`${BASE}/${quotationId}/proformas/${proformaId}/document`, {
+      responseType: 'blob',
+    });
+    return data;
+  },
+
+  awardProforma: async (quotationId: string, proformaId: string, reason: string) => {
     const { data } = await apiClient.post<{
       quotationId: string;
       awardedProformaId: string;
-      generatedOrder: { id: string; orderNumber: string; totalFob: number; supplierName: string };
-    }>(`${BASE}/${quotationId}/proformas/${proformaId}/award`);
+      awardReason: string;
+      pendingOrderRegistration?: boolean;
+      generatedOrder?: { id: string; orderNumber: string; totalFob: number; supplierName: string } | null;
+    }>(`${BASE}/${quotationId}/proformas/${proformaId}/award`, { reason });
     return data;
   },
 };

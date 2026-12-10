@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -24,11 +24,26 @@ import {
   Search,
   FileText,
   FileUp,
+  Paperclip,
+  ExternalLink,
+  Handshake,
 } from 'lucide-react';
 import {
   importOrdersApi,
   type CreateImportOrderPayload,
+  type ImportOrderRecord,
 } from '../services/importOrdersApi';
+import {
+  importQuotationsApi,
+  type ImportQuotationRecord,
+} from '../services/importQuotationsApi';
+import {
+  CUSTOMS_NUMERIC_LIMITS,
+  blockInvalidNumericKeys,
+  blockInvalidNumericPaste,
+  parseNumericText,
+  sanitizePositiveNumericString,
+} from '../lib/numericInput';
 import {
   masterDataApi,
   type BusinessPartnerRecord,
@@ -43,20 +58,39 @@ interface OrderItemRow {
   description: string;
   hsCode: string;
   quantity: number;
+  quantityText: string;
   unitPriceFob: number;
+  unitPriceFobText: string;
 }
 
 interface NewImportOrderModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (createdOrder?: ImportOrderRecord) => void;
+  initialQuotation?: ImportQuotationRecord | null;
+  pendingQuotations?: ImportQuotationRecord[];
 }
 
 export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
   isOpen,
   onClose,
   onSuccess,
+  initialQuotation = null,
+  pendingQuotations = [],
 }) => {
+  const [linkedQuotationId, setLinkedQuotationId] = useState<string>('');
+  const [linkedQuotationMeta, setLinkedQuotationMeta] = useState<{
+    quotationNumber: string;
+    supplierName: string;
+    proformaNumber: string;
+    awardReason?: string | null;
+    winningSupplierId?: string | null;
+  } | null>(null);
+  const [inheritedDocInfo, setInheritedDocInfo] = useState<{
+    quotationId: string;
+    proformaId: string;
+    fileName: string;
+  } | null>(null);
   const [orderNumber, setOrderNumber] = useState('');
   const [supplierName, setSupplierName] = useState('');
   const [supplierCountry, setSupplierCountry] = useState('CN');
@@ -79,16 +113,17 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
   const [currencyCode, setCurrencyCode] = useState('USD');
   const [transportMode, setTransportMode] = useState('MARITIMO');
   const [portOfOrigin, setPortOfOrigin] = useState('');
-  const [portOfDestination, setPortOfDestination] = useState('CALLAO');
-  const [estimatedFreight, setEstimatedFreight] = useState(0);
-  const [estimatedInsurance, setEstimatedInsurance] = useState(0);
+  const [portOfDestination, setPortOfDestination] = useState('PUERTO DEL CALLAO (MARÍTIMO)');
+  const [estimatedFreightText, setEstimatedFreightText] = useState('');
+  const [estimatedInsuranceText, setEstimatedInsuranceText] = useState('');
   const [proformaNumber, setProformaNumber] = useState('');
   const [documentUrl, setDocumentUrl] = useState('');
   const [documentFileName, setDocumentFileName] = useState('');
   const [notes, setNotes] = useState('');
   const [items, setItems] = useState<OrderItemRow[]>([
-    { productCode: '', description: '', hsCode: '', quantity: 10, unitPriceFob: 0 },
+    { productCode: '', description: '', hsCode: '', quantity: 10, quantityText: '10', unitPriceFob: 0, unitPriceFobText: '' },
   ]);
+  const isLinkedToQuotation = Boolean(linkedQuotationId);
 
   const [registeredSuppliers, setRegisteredSuppliers] = useState<BusinessPartnerRecord[]>([]);
   const [selectedPartnerId, setSelectedPartnerId] = useState<string>('MANUAL');
@@ -103,6 +138,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
   const [isCustomDestPort, setIsCustomDestPort] = useState(false);
   const [activeTab, setActiveTab] = useState<'LOGISTICS' | 'ITEMS'>('LOGISTICS');
   const [isCompactTabs, setIsCompactTabs] = useState<boolean>(true);
+  const [isReadingFile, setIsReadingFile] = useState(false);
   const firstFieldRef = useRef<HTMLInputElement | null>(null);
 
   // Autofocus al abrir el modal
@@ -123,8 +159,195 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
       .catch(() => setCatalogo([]));
   }, [isOpen]);
 
+  const activeForeignCountries = useMemo(() => {
+    return dbCountries.filter((c) => {
+      const code = (c.code || '').trim().toUpperCase();
+      const status = (c.status || 'ACTIVE').trim().toUpperCase();
+      return code && code !== 'PE' && (status === 'ACTIVE' || status === 'ACTIVO');
+    });
+  }, [dbCountries]);
+  const activeOriginPorts = useMemo(() => {
+    const filtered = dbPorts.filter((p) => {
+      const status = (p.status || 'ACTIVE').trim().toUpperCase();
+      const type = (p.type || '').trim().toUpperCase();
+      return (
+        (status === 'ACTIVE' || status === 'ACTIVO') &&
+        ['ORIGIN', 'ORIGEN', 'BOTH', 'AMBOS'].includes(type)
+      );
+    });
+    const foreign = filtered.filter((p) => (p.country_code || '').trim().toUpperCase() !== 'PE');
+    return foreign.length > 0 ? foreign : filtered;
+  }, [dbPorts]);
+
+  const activeDestPorts = useMemo(() => {
+    return dbPorts.filter((p) => {
+      const status = (p.status || 'ACTIVE').trim().toUpperCase();
+      const type = (p.type || '').trim().toUpperCase();
+      return (
+        (status === 'ACTIVE' || status === 'ACTIVO') &&
+        ['DESTINATION', 'DESTINO', 'BOTH', 'AMBOS'].includes(type)
+      );
+    });
+  }, [dbPorts]);
+
+  const loadPartnerBank = (partnerId: string) => {
+    masterDataApi
+      .getPartner(partnerId)
+      .then((detail) => {
+        if (detail.bank_accounts && detail.bank_accounts.length > 0) {
+          const defBank = detail.bank_accounts.find((b) => b.is_default) || detail.bank_accounts[0];
+          setPartnerBankInfo({
+            swift: defBank.swift || undefined,
+            iban: defBank.iban || defBank.account_number || undefined,
+            bank_name: defBank.bank_name,
+          });
+        } else {
+          setPartnerBankInfo(null);
+        }
+      })
+      .catch(() => setPartnerBankInfo(null));
+  };
+
+  const applyQuotationPrefill = (q: ImportQuotationRecord | null) => {
+    setErrorMessage(null);
+    if (!q) {
+      setLinkedQuotationId('');
+      setLinkedQuotationMeta(null);
+      setInheritedDocInfo(null);
+      setSelectedPartnerId('MANUAL');
+      setPartnerBankInfo(null);
+      setOrderNumber('');
+      setSupplierName('');
+      setSupplierCountry('CN');
+      setSupplierTaxId('');
+      setSupplierAddress('');
+      setSupplierEmail('');
+      setSupplierPhone('');
+      setIncoterm('FOB');
+      setCurrencyCode('USD');
+      setTransportMode('MARITIMO');
+      setPortOfOrigin('');
+      setIsCustomOriginPort(false);
+      setIsCustomDestPort(false);
+      setEstimatedFreightText('');
+      setEstimatedInsuranceText('');
+      setProformaNumber('');
+      setDocumentUrl('');
+      setDocumentFileName('');
+      setNotes('');
+      setItems([
+        { productCode: '', description: '', hsCode: '', quantity: 10, quantityText: '10', unitPriceFob: 0, unitPriceFobText: '' },
+      ]);
+      return;
+    }
+
+    const winner =
+      q.proformas.find((p) => p.status === 'GANADORA' || p.id === q.awardedProformaId) ||
+      q.proformas[0];
+    if (!winner) return;
+
+    setLinkedQuotationId(q.id);
+    setLinkedQuotationMeta({
+      quotationNumber: q.quotationNumber,
+      supplierName: winner.supplierName,
+      proformaNumber: winner.proformaNumber,
+      awardReason: q.awardReason,
+      winningSupplierId: winner.supplierId,
+    });
+    setOrderNumber('');
+    setSupplierName(winner.supplierName || '');
+    setSupplierCountry((winner.supplierCountry || 'CN').toUpperCase());
+    setSupplierEmail(winner.supplierEmail || '');
+    setSupplierPhone(winner.supplierPhone || '');
+
+    if (winner.supplierId) {
+      const matched = registeredSuppliers.find((s) => s.id === winner.supplierId);
+      if (matched) {
+        setSelectedPartnerId(matched.id);
+        setSupplierTaxId(matched.doc_number || '');
+        setSupplierAddress(matched.address || '');
+        if (matched.email) setSupplierEmail(matched.email);
+        if (matched.phone) setSupplierPhone(matched.phone);
+        loadPartnerBank(matched.id);
+      } else {
+        setSelectedPartnerId(winner.supplierId);
+      }
+    } else {
+      setSelectedPartnerId('MANUAL');
+      setPartnerBankInfo(null);
+    }
+
+    setIncoterm((winner.incoterm || q.targetIncoterm || 'FOB').toUpperCase());
+    setCurrencyCode((winner.currencyCode || q.targetCurrency || 'USD').toUpperCase());
+
+    const rawPort = (winner.originPort || '').trim();
+    const isAir = /AEREO|AÉREO|AIR|LIM/i.test(rawPort);
+    setTransportMode(isAir ? 'AEREO' : 'MARITIMO');
+    if (rawPort) {
+      const matchedOrigin = activeOriginPorts.find(
+        (p) =>
+          p.name.toUpperCase() === rawPort.toUpperCase() ||
+          p.code.toUpperCase() === rawPort.toUpperCase(),
+      );
+      if (matchedOrigin) {
+        setPortOfOrigin(matchedOrigin.name.toUpperCase());
+        setIsCustomOriginPort(false);
+      } else {
+        setPortOfOrigin(rawPort.toUpperCase());
+        setIsCustomOriginPort(activeOriginPorts.length > 0);
+      }
+    } else {
+      setPortOfOrigin('');
+      setIsCustomOriginPort(false);
+    }
+
+    setEstimatedFreightText(winner.estimatedFreight > 0 ? String(winner.estimatedFreight) : '');
+    setEstimatedInsuranceText(winner.estimatedInsurance > 0 ? String(winner.estimatedInsurance) : '');
+    setProformaNumber(winner.proformaNumber || '');
+
+    const combinedNotes = [
+      winner.notes?.trim(),
+      q.awardReason ? `Sustento elección: ${q.awardReason.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    setNotes(combinedNotes.slice(0, 300));
+
+    if (winner.hasDocument || winner.documentName) {
+      const fileName = winner.documentName || `Proforma_${winner.proformaNumber}.pdf`;
+      setDocumentUrl(`/customs/quotations/${q.id}/proformas/${winner.id}/document`);
+      setDocumentFileName(fileName);
+      setInheritedDocInfo({ quotationId: q.id, proformaId: winner.id, fileName });
+    } else {
+      setDocumentUrl('');
+      setDocumentFileName('');
+      setInheritedDocInfo(null);
+    }
+
+    const mappedItems: OrderItemRow[] = (winner.items || []).map((it) => {
+      const qty = Number(it.quantity) || 1;
+      const price = Number(it.unitPrice) || 0;
+      return {
+        productCode: it.sku || '',
+        description: it.description,
+        hsCode: it.hsCode || '',
+        quantity: qty,
+        quantityText: String(qty),
+        unitPriceFob: price,
+        unitPriceFobText: price > 0 ? String(price) : '',
+      };
+    });
+    setItems(
+      mappedItems.length > 0
+        ? mappedItems
+        : [{ productCode: '', description: '', hsCode: '', quantity: 1, quantityText: '1', unitPriceFob: 0, unitPriceFobText: '' }],
+    );
+  };
+
   useEffect(() => {
     if (isOpen) {
+      applyQuotationPrefill(initialQuotation);
+
       masterDataApi
         .getPartners({ role: 'PROVEEDOR' })
         .then((data) => setRegisteredSuppliers(data || []))
@@ -146,18 +369,54 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
 
       masterDataApi
         .getPorts?.()
-        ?.then((data) => {
-          setDbPorts(data || []);
-          if (data && data.length > 0) {
-            const defaultOrigin = data.find((p) => p.type === 'ORIGIN' || p.type === 'BOTH');
-            if (defaultOrigin && !portOfOrigin) {
-              setPortOfOrigin(defaultOrigin.name.toUpperCase());
-            }
-          }
-        })
+        ?.then((data) => setDbPorts(data || []))
         .catch(() => {});
     }
-  }, [isOpen]);
+  }, [isOpen, initialQuotation]);
+
+  // Sincronizar ficha del proveedor y puerto cuando los catálogos terminan de cargar
+  useEffect(() => {
+    if (!isOpen || !linkedQuotationMeta) return;
+    if (registeredSuppliers.length > 0) {
+      const matched =
+        (linkedQuotationMeta.winningSupplierId &&
+          registeredSuppliers.find((s) => s.id === linkedQuotationMeta.winningSupplierId)) ||
+        registeredSuppliers.find(
+          (s) => s.legal_name.trim().toLowerCase() === linkedQuotationMeta.supplierName.trim().toLowerCase(),
+        );
+      if (matched) {
+        setSelectedPartnerId(matched.id);
+        setSupplierTaxId((prev) => prev || matched.doc_number || '');
+        setSupplierAddress((prev) => prev || matched.address || '');
+        setSupplierEmail((prev) => prev || matched.email || '');
+        setSupplierPhone((prev) => prev || matched.phone || '');
+        loadPartnerBank(matched.id);
+      }
+    }
+  }, [isOpen, linkedQuotationMeta, registeredSuppliers]);
+
+  useEffect(() => {
+    if (!isOpen || activeOriginPorts.length === 0) return;
+    if (!portOfOrigin) {
+      setPortOfOrigin(activeOriginPorts[0].name.toUpperCase());
+      setIsCustomOriginPort(false);
+    } else if (
+      isCustomOriginPort &&
+      activeOriginPorts.some((p) => p.name.toUpperCase() === portOfOrigin.toUpperCase())
+    ) {
+      setIsCustomOriginPort(false);
+    }
+  }, [isOpen, activeOriginPorts, portOfOrigin, isCustomOriginPort]);
+
+  useEffect(() => {
+    if (!isOpen || activeDestPorts.length === 0) return;
+    if (!activeDestPorts.some((p) => p.name.toUpperCase() === portOfDestination.toUpperCase())) {
+      const callao = activeDestPorts.find((p) => p.code === 'PECLL') || activeDestPorts[0];
+      if (callao && !isCustomDestPort) {
+        setPortOfDestination(callao.name.toUpperCase());
+      }
+    }
+  }, [isOpen, activeDestPorts, portOfDestination, isCustomDestPort]);
 
   const handleSelectPartner = (partnerId: string) => {
     setSelectedPartnerId(partnerId);
@@ -176,46 +435,35 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
       if (found.currency_code) {
         setCurrencyCode(found.currency_code);
       }
-      if (found.country_code) {
-        const countryPort = dbPorts.find(
-          (p) => p.country_code === found.country_code && (p.type === 'ORIGIN' || p.type === 'BOTH')
-        );
+      if (found.country_code && activeOriginPorts.length > 0) {
+        const countryPort = activeOriginPorts.find((p) => p.country_code === found.country_code);
         if (countryPort) {
           setPortOfOrigin(countryPort.name.toUpperCase());
           setIsCustomOriginPort(false);
         }
       }
-      // Cargar cuenta bancaria del proveedor si existe
-      masterDataApi
-        .getPartner(found.id)
-        .then((detail) => {
-          if (detail.bank_accounts && detail.bank_accounts.length > 0) {
-            const defBank = detail.bank_accounts.find((b) => b.is_default) || detail.bank_accounts[0];
-            setPartnerBankInfo({
-              swift: defBank.swift || undefined,
-              iban: defBank.iban || defBank.account_number || undefined,
-              bank_name: defBank.bank_name,
-            });
-          } else {
-            setPartnerBankInfo(null);
-          }
-        })
-        .catch(() => setPartnerBankInfo(null));
+      loadPartnerBank(found.id);
     }
   };
+
+  const estimatedFreightValue = parseNumericText(estimatedFreightText);
+  const estimatedInsuranceValue = parseNumericText(estimatedInsuranceText);
 
   // Cálculos en vivo
   const totalFob = items.reduce(
     (acc, it) => acc + (Number(it.quantity) || 0) * (Number(it.unitPriceFob) || 0),
     0
   );
-  const totalCif = totalFob + (Number(estimatedFreight) || 0) + (Number(estimatedInsurance) || 0);
+  const totalCif = totalFob + estimatedFreightValue + estimatedInsuranceValue;
+  const hasHighLogisticRatio =
+    totalFob > 0 &&
+    (estimatedFreightValue > totalFob || estimatedInsuranceValue > totalFob * 0.5);
 
   const handleAddItem = (autoFocus = false) => {
     const nextIdx = items.length;
     setItems((prev) => [
       ...prev,
-      { productCode: '', description: '', hsCode: '', quantity: 1, unitPriceFob: 0 },
+      { productCode: '', description: '', hsCode: '', quantity: 1, quantityText: '1', unitPriceFob: 0, unitPriceFobText: '' },
     ]);
     if (autoFocus) {
       setTimeout(() => {
@@ -240,56 +488,266 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
     });
   };
 
+  const handleOrderItemNumericChange = (
+    index: number,
+    field: 'quantity' | 'unitPriceFob',
+    raw: string,
+  ) => {
+    const isQuantity = field === 'quantity';
+    const text = sanitizePositiveNumericString(raw, {
+      maxIntegerDigits: 7,
+      maxDecimals: 4,
+      max: isQuantity ? CUSTOMS_NUMERIC_LIMITS.MAX_QUANTITY : CUSTOMS_NUMERIC_LIMITS.MAX_UNIT_PRICE,
+    });
+    setItems((prev) => {
+      const updated = [...prev];
+      updated[index] = {
+        ...updated[index],
+        [field]: parseNumericText(text),
+        [isQuantity ? 'quantityText' : 'unitPriceFobText']: text,
+      };
+      return updated;
+    });
+  };
+
+  const handleOpenInheritedDocument = async () => {
+    if (!inheritedDocInfo) return;
+    try {
+      const blob = await importQuotationsApi.getProformaDocumentBlob(
+        inheritedDocInfo.quotationId,
+        inheritedDocInfo.proformaId,
+      );
+      const url = window.URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      window.setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setErrorMessage('No se pudo abrir el documento adjunto de la cotización.');
+    }
+  };
+
+  const handleLocalDocumentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedMimes = ['application/pdf', 'image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+    if (!allowedMimes.includes(file.type)) {
+      setErrorMessage('Formato de documento no válido. Solo se permiten PDF o imágenes (PNG, JPG, WEBP).');
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setErrorMessage('El archivo adjunto excede el límite máximo permitido de 5 MB.');
+      e.target.value = '';
+      return;
+    }
+
+    setErrorMessage(null);
+    setInheritedDocInfo(null);
+    setIsReadingFile(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setDocumentFileName(file.name);
+        setDocumentUrl(reader.result);
+      }
+      setIsReadingFile(false);
+    };
+    reader.onerror = () => {
+      setIsReadingFile(false);
+      setErrorMessage('No se pudo leer el archivo seleccionado.');
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!supplierName.trim()) {
-      setErrorMessage('La razón social del proveedor del exterior es obligatoria.');
+    if (isReadingFile) {
+      setErrorMessage('Espera un momento a que termine de cargarse el archivo adjunto.');
       return;
     }
 
-    const invalidItem = items.find((it) => !it.description.trim() || it.quantity <= 0);
+    const trimmedSupplier = supplierName.trim();
+    if (trimmedSupplier.length < 3 || trimmedSupplier.length > 120) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('La razón social del proveedor debe tener entre 3 y 120 caracteres.');
+      return;
+    }
+
+    const normalizedCountry = supplierCountry.trim().toUpperCase();
+    if (!normalizedCountry || normalizedCountry === 'PE') {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('El país de origen debe ser extranjero (distinto a PE).');
+      return;
+    }
+
+    const normalizedTaxId = supplierTaxId.trim().toUpperCase();
+    if (normalizedTaxId && !/^[A-Z0-9-]{5,30}$/.test(normalizedTaxId)) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('El Tax ID / TIN debe tener entre 5 y 30 caracteres alfanuméricos o guiones.');
+      return;
+    }
+
+    const normalizedOrderNumber = orderNumber.trim().toUpperCase();
+    if (normalizedOrderNumber && !/^[A-Z0-9/-]{3,30}$/.test(normalizedOrderNumber)) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('El N° OC debe tener entre 3 y 30 caracteres válidos (letras, números, - o /).');
+      return;
+    }
+
+    const trimmedAddress = supplierAddress.trim();
+    if (trimmedAddress && (trimmedAddress.length < 5 || trimmedAddress.length > 200)) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('El domicilio en el exterior debe tener entre 5 y 200 caracteres.');
+      return;
+    }
+
+    const trimmedEmail = supplierEmail.trim();
+    if (trimmedEmail && (trimmedEmail.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail))) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('El email de contacto comercial no tiene un formato válido.');
+      return;
+    }
+
+    const trimmedPhone = supplierPhone.trim();
+    if (trimmedPhone && !/^[+\d\s\-()]{7,25}$/.test(trimmedPhone)) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('El teléfono / WhatsApp debe tener entre 7 y 25 caracteres numéricos válidos.');
+      return;
+    }
+
+    const normalizedOriginPort = portOfOrigin.trim().toUpperCase();
+    const normalizedDestPort = portOfDestination.trim().toUpperCase();
+    if (!normalizedOriginPort || normalizedOriginPort.length > 80) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('Debe indicar un puerto / aeropuerto de origen válido (máx. 80 caracteres).');
+      return;
+    }
+    if (!normalizedDestPort || normalizedDestPort.length > 80) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('Debe indicar un puerto / aeropuerto de destino válido (máx. 80 caracteres).');
+      return;
+    }
+    if (normalizedOriginPort === normalizedDestPort) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('El puerto de origen y el puerto de destino no pueden ser iguales.');
+      return;
+    }
+
+    const airportPattern = /A[EÉ]REO|AEROPUERTO|AIRPORT|PELIM|AIJCH|JORGE\s+CHAVEZ/i;
+    const maritimePattern =
+      /MAR[IÍ]TIM|PUERTO\s+DEL\s+CALLAO|PECLL|PEPAI|PEMAT|PECHY|PAITA|MATARANI|CHANCAY|SHANGHAI|NINGBO|SHENZHEN|GUANGZHOU|LONG\s+BEACH|LOS\s+ANGELES|ROTTERDAM|HAMBURG|YOKOHAMA|BUSAN|KAOHSIUNG/i;
+
+    if (
+      transportMode === 'AEREO' &&
+      ((maritimePattern.test(normalizedOriginPort) && !airportPattern.test(normalizedOriginPort)) ||
+        (maritimePattern.test(normalizedDestPort) && !airportPattern.test(normalizedDestPort)))
+    ) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('Incoherencia logística: el transporte Aéreo no puede asociarse a un puerto marítimo.');
+      return;
+    }
+    if (
+      transportMode === 'MARITIMO' &&
+      (airportPattern.test(normalizedOriginPort) || airportPattern.test(normalizedDestPort))
+    ) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('Incoherencia logística: el transporte Marítimo no puede asociarse a un aeropuerto.');
+      return;
+    }
+
+    const normalizedProforma = proformaNumber.trim().toUpperCase();
+    if (isLinkedToQuotation && !normalizedProforma) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('La orden vinculada a una cotización aceptada requiere el N° Proforma.');
+      return;
+    }
+    if (normalizedProforma && !/^[A-Z0-9/-]{3,40}$/.test(normalizedProforma)) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('El N° Proforma debe tener entre 3 y 40 caracteres válidos (ej. PI-2026-99).');
+      return;
+    }
+
+    if (notes.trim().length > 300) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('Las observaciones no deben superar los 300 caracteres.');
+      return;
+    }
+
+    const trimmedDocUrl = documentUrl.trim();
+    if (
+      trimmedDocUrl &&
+      !/^(https?:\/\/|\/customs\/|data:(application\/pdf|image\/(png|jpeg|jpg|webp));base64,)/i.test(trimmedDocUrl)
+    ) {
+      setActiveTab('LOGISTICS');
+      setErrorMessage('El enlace del documento debe comenzar con https://, http:// o /customs/, o cargarse desde archivo local.');
+      return;
+    }
+
+    const invalidItem = items.find(
+      (it) =>
+        !it.description.trim() ||
+        it.quantity <= 0 ||
+        it.quantity > CUSTOMS_NUMERIC_LIMITS.MAX_QUANTITY ||
+        it.unitPriceFob < 0 ||
+        it.unitPriceFob > CUSTOMS_NUMERIC_LIMITS.MAX_UNIT_PRICE,
+    );
     if (invalidItem) {
-      setErrorMessage('Todos los ítems deben tener descripción válida y cantidad > 0.');
+      setErrorMessage('Todos los ítems deben tener descripción válida, cantidad > 0 y precios dentro de rango.');
+      return;
+    }
+
+    const invalidHs = items.find((it) => {
+      const clean = it.hsCode.replace(/[.\-\s]/g, '').trim();
+      return Boolean(clean) && !/^\d{10}$/.test(clean);
+    });
+    if (invalidHs) {
+      setErrorMessage('La partida arancelaria (SPN) debe tener exactamente 10 dígitos numéricos (ej. 3208100000).');
       return;
     }
 
     const payload: CreateImportOrderPayload = {
-      orderNumber: orderNumber.trim() || undefined,
-      supplierName: supplierName.trim(),
-      supplierCountry,
-      supplierTaxId: supplierTaxId.trim() || undefined,
-      supplierAddress: supplierAddress.trim() || undefined,
+      orderNumber: normalizedOrderNumber || undefined,
+      quotationId: linkedQuotationId || undefined,
+      supplierId: selectedPartnerId !== 'MANUAL' ? selectedPartnerId : undefined,
+      supplierName: trimmedSupplier,
+      supplierCountry: normalizedCountry,
+      supplierTaxId: normalizedTaxId || undefined,
+      supplierAddress: trimmedAddress || undefined,
       supplierCondition,
       isRelated,
-      supplierEmail: supplierEmail.trim() || undefined,
-      supplierPhone: supplierPhone.trim() || undefined,
+      supplierEmail: trimmedEmail || undefined,
+      supplierPhone: trimmedPhone || undefined,
       incoterm,
       currencyCode,
       transportMode,
-      portOfOrigin: portOfOrigin.trim() || undefined,
-      portOfDestination: portOfDestination.trim() || 'CALLAO',
-      estimatedFreight: Number(estimatedFreight) || 0,
-      estimatedInsurance: Number(estimatedInsurance) || 0,
-      proformaNumber: proformaNumber.trim() || undefined,
-      documentUrl: documentUrl.trim() || undefined,
+      portOfOrigin: normalizedOriginPort,
+      portOfDestination: normalizedDestPort,
+      estimatedFreight: Number(estimatedFreightValue.toFixed(2)),
+      estimatedInsurance: Number(estimatedInsuranceValue.toFixed(2)),
+      proformaNumber: normalizedProforma || undefined,
+      documentUrl: trimmedDocUrl || undefined,
       documentFileName: documentFileName.trim() || undefined,
       notes: notes.trim() || undefined,
       responsible: 'Operador Comercio Exterior',
-      items: items.map((it) => ({
-        productCode: it.productCode.trim() || undefined,
-        description: it.description.trim(),
-        hsCode: it.hsCode.trim() || undefined,
-        quantity: Number(it.quantity),
-        unitPriceFob: Number(it.unitPriceFob),
-      })),
+      items: items.map((it) => {
+        const cleanHs = it.hsCode.replace(/[.\-\s]/g, '').trim();
+        return {
+          productCode: it.productCode.trim() || undefined,
+          description: it.description.trim(),
+          hsCode: cleanHs || undefined,
+          quantity: Number(it.quantity),
+          unitPriceFob: Number(it.unitPriceFob),
+        };
+      }),
     };
 
     setIsSubmitting(true);
     try {
-      await importOrdersApi.createOrder(payload);
-      onSuccess();
+      const created = await importOrdersApi.createOrder(payload);
+      onSuccess(created);
       onClose();
     } catch (err: any) {
       setErrorMessage(
@@ -321,6 +779,53 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          {/* Selector / banner de Oferta Aceptada (Apartado 1) */}
+          {(pendingQuotations.length > 0 || linkedQuotationMeta) && (
+            <div className="p-3 rounded-lg border border-emerald-500/35 bg-emerald-500/5 space-y-2">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold">
+                  <Handshake className="h-4 w-4 shrink-0" />
+                  <span>
+                    {linkedQuotationMeta
+                      ? `Precargado desde Cotización ${linkedQuotationMeta.quotationNumber} (${linkedQuotationMeta.supplierName} · Proforma ${linkedQuotationMeta.proformaNumber})`
+                      : 'Hay ofertas aceptadas en el Apartado 1 pendientes de registrar pedido'}
+                  </span>
+                </div>
+                {pendingQuotations.length > 0 && (
+                  <select
+                    aria-label="Seleccionar oferta aceptada del Apartado 1"
+                    value={linkedQuotationId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (!val) {
+                        applyQuotationPrefill(null);
+                      } else {
+                        const found = pendingQuotations.find((q) => q.id === val) ?? null;
+                        applyQuotationPrefill(found);
+                      }
+                    }}
+                    className="h-8 text-xs bg-background border rounded-md px-2 font-medium max-w-xs"
+                  >
+                    <option value="">-- Pedido manual (sin cotización) --</option>
+                    {pendingQuotations.map((q) => {
+                      const win = q.proformas.find((p) => p.status === 'GANADORA' || p.id === q.awardedProformaId);
+                      return (
+                        <option key={q.id} value={q.id}>
+                          {q.quotationNumber} · {win?.supplierName || q.title} ({win?.proformaNumber || 'PI'})
+                        </option>
+                      );
+                    })}
+                  </select>
+                )}
+              </div>
+              {linkedQuotationMeta?.awardReason && (
+                <p className="text-[11px] text-muted-foreground">
+                  <strong className="text-foreground">Motivo de elección (Apartado 1):</strong> {linkedQuotationMeta.awardReason}
+                </p>
+              )}
+            </div>
+          )}
+
           {/* Selector de modo de visualización y pestañas (optimización para laptops) */}
           <div className="flex items-center justify-between border-b border-border/70 pb-2">
             <div className="flex items-center gap-1.5">
@@ -374,8 +879,9 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                   <span className="text-muted-foreground">Cargar del Catálogo:</span>
                   <select
                     value={selectedPartnerId}
+                    disabled={isLinkedToQuotation}
                     onChange={(e) => handleSelectPartner(e.target.value)}
-                    className="h-7 text-xs bg-background border rounded px-2 font-medium"
+                    className="h-7 text-xs bg-background border rounded px-2 font-medium disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     <option value="MANUAL">+ Escribir / Registrar nuevo</option>
                     {registeredSuppliers.map((p) => (
@@ -398,8 +904,10 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                   ref={firstFieldRef}
                   placeholder="ej: SHENZHEN TECH ELECTRONICS CO., LTD."
                   value={supplierName}
+                  maxLength={120}
+                  readOnly={isLinkedToQuotation}
                   onChange={(e) => setSupplierName(e.target.value)}
-                  className="mt-1 h-8 text-xs uppercase font-medium"
+                  className={`mt-1 h-8 text-xs uppercase font-medium ${isLinkedToQuotation ? 'bg-muted/70 text-muted-foreground' : ''}`}
                   required
                 />
               </div>
@@ -411,7 +919,8 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                 <Input
                   placeholder="ej: USCI-91440300MA5"
                   value={supplierTaxId}
-                  onChange={(e) => setSupplierTaxId(e.target.value)}
+                  maxLength={30}
+                  onChange={(e) => setSupplierTaxId(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''))}
                   className="mt-1 h-8 text-xs uppercase font-mono"
                 />
               </div>
@@ -422,11 +931,12 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                 </label>
                 <select
                   value={supplierCountry}
+                  disabled={isLinkedToQuotation}
                   onChange={(e) => setSupplierCountry(e.target.value)}
-                  className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs mt-1"
+                  className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs mt-1 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  {dbCountries.length > 0 ? (
-                    dbCountries.map((c) => (
+                  {activeForeignCountries.length > 0 ? (
+                    activeForeignCountries.map((c) => (
                       <option key={c.code} value={c.code}>
                         {c.name} ({c.code})
                       </option>
@@ -455,7 +965,8 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                 <Input
                   placeholder="Auto-correlativo"
                   value={orderNumber}
-                  onChange={(e) => setOrderNumber(e.target.value)}
+                  maxLength={30}
+                  onChange={(e) => setOrderNumber(e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, ''))}
                   className="mt-1 h-8 text-xs uppercase font-mono"
                 />
               </div>
@@ -471,6 +982,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                 <Input
                   placeholder="ej: High-Tech Industrial Park, Nanshan, Shenzhen"
                   value={supplierAddress}
+                  maxLength={200}
                   onChange={(e) => setSupplierAddress(e.target.value)}
                   className="mt-1 h-8 text-xs"
                 />
@@ -521,6 +1033,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                   type="email"
                   placeholder="sales@shenzhen-tech.cn"
                   value={supplierEmail}
+                  maxLength={120}
                   onChange={(e) => setSupplierEmail(e.target.value)}
                   className="mt-1 h-8 text-xs font-mono"
                 />
@@ -534,7 +1047,8 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                 <Input
                   placeholder="+86 755 8888 9999"
                   value={supplierPhone}
-                  onChange={(e) => setSupplierPhone(e.target.value)}
+                  maxLength={25}
+                  onChange={(e) => setSupplierPhone(e.target.value.replace(/[^+\d\s\-()]/g, ''))}
                   className="mt-1 h-8 text-xs font-mono"
                 />
               </div>
@@ -568,8 +1082,9 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                 <label className="font-medium text-muted-foreground uppercase text-[10px]">Incoterm *</label>
                 <select
                   value={incoterm}
+                  disabled={isLinkedToQuotation}
                   onChange={(e) => setIncoterm(e.target.value)}
-                  className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs mt-1 font-semibold"
+                  className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs mt-1 font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {(incoterms.length > 0 ? incoterms : [incoterm]).map((inc) => (
                     <option key={inc} value={inc}>
@@ -582,8 +1097,9 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                 <label className="font-medium text-muted-foreground uppercase text-[10px]">Moneda *</label>
                 <select
                   value={currencyCode}
+                  disabled={isLinkedToQuotation}
                   onChange={(e) => setCurrencyCode(e.target.value)}
-                  className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs mt-1 font-mono font-semibold"
+                  className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs mt-1 font-mono font-semibold disabled:opacity-60 disabled:cursor-not-allowed"
                 >
                   {registeredCurrencies.map((c) => (
                     <option key={c} value={c}>
@@ -619,6 +1135,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                   <Input
                     placeholder="ej: SHANGHAI, NINGBO"
                     value={portOfOrigin}
+                    maxLength={80}
                     onChange={(e) => setPortOfOrigin(e.target.value.toUpperCase())}
                     className="mt-1 h-8 text-xs uppercase"
                   />
@@ -635,9 +1152,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                     className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs mt-1 font-medium"
                   >
                     <option value="">Seleccione puerto origen...</option>
-                    {dbPorts
-                      .filter((p) => p.type === 'ORIGIN' || p.type === 'BOTH')
-                      .map((p) => (
+                    {activeOriginPorts.map((p) => (
                         <option key={p.code} value={p.name.toUpperCase()}>
                           {p.name} ({p.country_code} - {p.code})
                         </option>
@@ -661,6 +1176,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                   <Input
                     placeholder="ej: CALLAO, PAITA, CHANCAY"
                     value={portOfDestination}
+                    maxLength={80}
                     onChange={(e) => setPortOfDestination(e.target.value.toUpperCase())}
                     className="mt-1 h-8 text-xs uppercase"
                   />
@@ -676,9 +1192,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                     }}
                     className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs mt-1 font-medium"
                   >
-                    {dbPorts
-                      .filter((p) => p.type === 'DESTINATION' || p.type === 'BOTH')
-                      .map((p) => (
+                    {activeDestPorts.map((p) => (
                         <option key={p.code} value={p.name.toUpperCase()}>
                           {p.name} ({p.country_code} - {p.code})
                         </option>
@@ -693,46 +1207,83 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
               <div>
                 <label className="font-medium text-muted-foreground uppercase text-[10px]">Flete Estimado ({currencyCode})</label>
                 <Input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={estimatedFreight}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) => setEstimatedFreight(parseFloat(e.target.value) || 0)}
-                  className="mt-1 h-8 text-xs font-mono"
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="Flete estimado orden"
+                  placeholder="0.00"
+                  value={estimatedFreightText}
+                  onKeyDown={(e) => blockInvalidNumericKeys(e)}
+                  onPaste={(e) => blockInvalidNumericPaste(e)}
+                  onChange={(e) =>
+                    setEstimatedFreightText(
+                      sanitizePositiveNumericString(e.target.value, {
+                        maxIntegerDigits: 8,
+                        maxDecimals: 2,
+                        max: CUSTOMS_NUMERIC_LIMITS.MAX_FREIGHT_INSURANCE,
+                      }),
+                    )
+                  }
+                  className="mt-1 h-8 text-xs font-mono text-right"
                 />
               </div>
               <div>
                 <label className="font-medium text-muted-foreground uppercase text-[10px]">Seguro Estimado ({currencyCode})</label>
                 <Input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={estimatedInsurance}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(e) => setEstimatedInsurance(parseFloat(e.target.value) || 0)}
-                  className="mt-1 h-8 text-xs font-mono"
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="Seguro estimado orden"
+                  placeholder="0.00"
+                  value={estimatedInsuranceText}
+                  onKeyDown={(e) => blockInvalidNumericKeys(e)}
+                  onPaste={(e) => blockInvalidNumericPaste(e)}
+                  onChange={(e) =>
+                    setEstimatedInsuranceText(
+                      sanitizePositiveNumericString(e.target.value, {
+                        maxIntegerDigits: 8,
+                        maxDecimals: 2,
+                        max: CUSTOMS_NUMERIC_LIMITS.MAX_FREIGHT_INSURANCE,
+                      }),
+                    )
+                  }
+                  className="mt-1 h-8 text-xs font-mono text-right"
                 />
               </div>
               <div>
-                <label className="font-medium text-muted-foreground uppercase text-[10px]">N° Proforma</label>
+                <label className="font-medium text-muted-foreground uppercase text-[10px]">
+                  N° Proforma {isLinkedToQuotation ? '*' : ''}
+                </label>
                 <Input
                   placeholder="ej: PI-2026-99"
                   value={proformaNumber}
-                  onChange={(e) => setProformaNumber(e.target.value)}
-                  className="mt-1 h-8 text-xs uppercase font-mono"
+                  maxLength={40}
+                  readOnly={isLinkedToQuotation}
+                  onChange={(e) => setProformaNumber(e.target.value.toUpperCase().replace(/[^A-Z0-9/-]/g, ''))}
+                  className={`mt-1 h-8 text-xs uppercase font-mono ${isLinkedToQuotation ? 'bg-muted/70 text-muted-foreground' : ''}`}
                 />
               </div>
               <div>
-                <label className="font-medium text-muted-foreground uppercase text-[10px]">Observaciones</label>
+                <div className="flex items-center justify-between">
+                  <label className="font-medium text-muted-foreground uppercase text-[10px]">Observaciones</label>
+                  <span className="text-[10px] font-mono text-muted-foreground">{notes.length}/300</span>
+                </div>
                 <Input
                   placeholder="Términos de entrega, notas..."
                   value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
+                  maxLength={300}
+                  onChange={(e) => setNotes(e.target.value.slice(0, 300))}
                   className="mt-1 h-8 text-xs"
                 />
               </div>
             </div>
+
+            {hasHighLogisticRatio && (
+              <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-700 dark:text-amber-300">
+                <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
+                <span>
+                  Advertencia financiera: el flete o seguro estimado resulta inusualmente alto respecto al valor FOB ({currencyCode} {totalFob.toFixed(2)}). Verifica el monto antes de registrar la orden.
+                </span>
+              </div>
+            )}
 
             {/* Adjuntar Documento de Sustento / Proforma o Cotización */}
             <div className="p-2.5 rounded-lg border border-dashed border-sky-300 dark:border-sky-800 bg-sky-50/50 dark:bg-sky-950/20 mt-2">
@@ -741,14 +1292,34 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                   <FileText className="h-3.5 w-3.5 text-sky-600" />
                   Adjuntar Documento / Sustento (Proforma, Cotización o Pedido Exterior)
                 </span>
-                <span className="text-[10px] text-muted-foreground">PDF, Imagen o URL de la orden</span>
+                {inheritedDocInfo ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenInheritedDocument()}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+                  >
+                    <Paperclip className="h-3 w-3" />
+                    Heredado de Apartado 1: {inheritedDocInfo.fileName} <ExternalLink className="h-3 w-3" />
+                  </button>
+                ) : (
+                  <span className="text-[10px] text-muted-foreground">PDF, PNG, JPG o WEBP (máx. 5 MB) o URL HTTPS</span>
+                )}
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <div className="sm:col-span-8">
                   <Input
-                    placeholder="URL o enlace del documento (ej: https://.../proforma-001.pdf)"
-                    value={documentUrl}
-                    onChange={(e) => setDocumentUrl(e.target.value)}
+                    placeholder={
+                      documentUrl.startsWith('data:')
+                        ? 'Archivo local adjunto listo para registrar (puedes reemplazarlo con URL o nuevo archivo)'
+                        : 'URL o enlace del documento (ej: https://.../proforma-001.pdf)'
+                    }
+                    value={documentUrl.startsWith('data:') ? '' : documentUrl}
+                    maxLength={500}
+                    onChange={(e) => {
+                      setInheritedDocInfo(null);
+                      setDocumentUrl(e.target.value);
+                      if (!e.target.value) setDocumentFileName('');
+                    }}
                     className="h-8 text-xs bg-background"
                   />
                 </div>
@@ -757,21 +1328,17 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                     type="file"
                     id="order-doc-file"
                     className="hidden"
-                    accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) {
-                        setDocumentFileName(file.name);
-                        setDocumentUrl(`file://${file.name}`);
-                      }
-                    }}
+                    accept=".pdf,.png,.jpg,.jpeg,.webp"
+                    onChange={handleLocalDocumentChange}
                   />
                   <label
                     htmlFor="order-doc-file"
                     className="cursor-pointer h-8 px-3 rounded-md border border-input bg-background hover:bg-accent text-xs flex items-center justify-center gap-1.5 truncate"
                   >
                     <FileUp className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                    <span className="truncate">{documentFileName || 'Seleccionar archivo local'}</span>
+                    <span className="truncate">
+                      {isReadingFile ? 'Leyendo archivo...' : documentFileName || 'Seleccionar archivo local'}
+                    </span>
                   </label>
                 </div>
               </div>
@@ -810,11 +1377,19 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                   ⬅ Volver a Proveedor
                 </Button>
               )}
-              <h3 className="font-semibold text-foreground text-xs">
-                Mercancías y Precios Unitarios FOB ({items.length} {items.length === 1 ? 'ítem' : 'ítems'})
-              </h3>
+              <div>
+                <h3 className="font-semibold text-foreground text-xs">
+                  Mercancías y Precios Unitarios FOB ({items.length} {items.length === 1 ? 'ítem' : 'ítems'})
+                </h3>
+                {isLinkedToQuotation && (
+                  <p className="text-[10px] text-muted-foreground">
+                    Productos, cantidades y precios bloqueados según la oferta aceptada en el Apartado 1 (solo lectura).
+                  </p>
+                )}
+              </div>
             </div>
 
+            {!isLinkedToQuotation && (
             <div className="flex items-center gap-2">
               {/* SKU Quick Search Selector */}
               {catalogo.length > 0 && (
@@ -843,7 +1418,9 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                               description: found.description,
                               hsCode: found.hsCode ?? '',
                               quantity: 1,
+                              quantityText: '1',
                               unitPriceFob: 0,
+                              unitPriceFobText: '',
                             },
                           ]);
                         }
@@ -877,6 +1454,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                 Agregar Fila
               </Button>
             </div>
+            )}
           </div>
 
           <div className="border rounded-md overflow-x-auto bg-card">
@@ -889,7 +1467,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                   <th className="p-2 w-24 text-right">Cantidad *</th>
                   <th className="p-2 w-28 text-right">P. Unit FOB *</th>
                   <th className="p-2 w-28 text-right">Total FOB</th>
-                  <th className="p-2 w-10 text-center"></th>
+                  {!isLinkedToQuotation && <th className="p-2 w-10 text-center"></th>}
                 </tr>
               </thead>
               <tbody className="divide-y">
@@ -898,81 +1476,98 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                   return (
                     <tr key={idx} className="hover:bg-muted/20">
                       <td className="p-2">
-                        <select
-                          value={it.productCode}
-                          onChange={(e) => {
-                            const codigo = e.target.value;
-                            const producto = catalogo.find((p) => p.sku === codigo);
-                            handleItemChange(idx, 'productCode', codigo);
-                            if (producto) {
-                              handleItemChange(idx, 'description', producto.description);
-                              handleItemChange(idx, 'hsCode', producto.hsCode ?? '');
-                            }
-                          }}
-                          className="h-7 w-full rounded-md border border-input bg-background px-1 text-xs font-mono"
-                        >
-                          <option value="">Seleccionar SKU…</option>
-                          {catalogo.map((p) => (
-                            <option key={`${p.warehouseCode}-${p.sku}`} value={p.sku}>
-                              {p.sku} — {p.description}
-                            </option>
-                          ))}
-                        </select>
+                        {isLinkedToQuotation ? (
+                          <Input
+                            value={it.productCode || 'S/N'}
+                            readOnly
+                            aria-label={`SKU ítem ${idx + 1}`}
+                            className="h-7 text-xs font-mono bg-muted/40 text-muted-foreground cursor-not-allowed"
+                          />
+                        ) : (
+                          <select
+                            value={it.productCode}
+                            onChange={(e) => {
+                              const codigo = e.target.value;
+                              const producto = catalogo.find((p) => p.sku === codigo);
+                              handleItemChange(idx, 'productCode', codigo);
+                              if (producto) {
+                                handleItemChange(idx, 'description', producto.description);
+                                handleItemChange(idx, 'hsCode', producto.hsCode ?? '');
+                              }
+                            }}
+                            className="h-7 w-full rounded-md border border-input bg-background px-1 text-xs font-mono"
+                          >
+                            <option value="">Seleccionar SKU…</option>
+                            {catalogo.map((p) => (
+                              <option key={`${p.warehouseCode}-${p.sku}`} value={p.sku}>
+                                {p.sku} — {p.description}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </td>
                       <td className="p-2">
                         <Input
                           id={`item-desc-${idx}`}
                           placeholder="Descripción comercial y técnica..."
                           value={it.description}
+                          readOnly={isLinkedToQuotation}
                           onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
+                            if (!isLinkedToQuotation && e.key === 'Enter') {
                               e.preventDefault();
                               document.getElementById(`item-qty-${idx}`)?.focus();
                             }
                           }}
-                          className="h-7 text-xs"
+                          className={`h-7 text-xs ${isLinkedToQuotation ? 'bg-muted/40 text-muted-foreground cursor-not-allowed' : ''}`}
                           required
                         />
                       </td>
                       <td className="p-2">
                         <Input
-                          placeholder="8517.13.00.00"
+                          placeholder="3208100000"
+                          aria-label={`Partida SPN ítem ${idx + 1}`}
+                          maxLength={13}
                           value={it.hsCode}
-                          onChange={(e) => handleItemChange(idx, 'hsCode', e.target.value)}
+                          onChange={(e) =>
+                            handleItemChange(idx, 'hsCode', e.target.value.replace(/[^\d.]/g, '').slice(0, 13))
+                          }
                           className="h-7 text-xs font-mono"
                         />
                       </td>
                       <td className="p-2">
                         <Input
                           id={`item-qty-${idx}`}
-                          type="number"
-                          min="0.0001"
-                          step="any"
-                          value={it.quantity}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
+                          type="text"
+                          inputMode="decimal"
+                          value={it.quantityText}
+                          readOnly={isLinkedToQuotation}
+                          onKeyDown={(e) => blockInvalidNumericKeys(e)}
+                          onPaste={(e) => blockInvalidNumericPaste(e)}
+                          onChange={(e) => handleOrderItemNumericChange(idx, 'quantity', e.target.value)}
+                          onKeyDownCapture={(e) => {
+                            if (!isLinkedToQuotation && e.key === 'Enter') {
                               e.preventDefault();
                               document.getElementById(`item-fob-${idx}`)?.focus();
                             }
                           }}
-                          className="h-7 text-xs text-right font-mono"
+                          className={`h-7 text-xs text-right font-mono ${isLinkedToQuotation ? 'bg-muted/40 text-muted-foreground cursor-not-allowed' : ''}`}
                           required
                         />
                       </td>
                       <td className="p-2">
                         <Input
                           id={`item-fob-${idx}`}
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={it.unitPriceFob}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => handleItemChange(idx, 'unitPriceFob', e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
+                          type="text"
+                          inputMode="decimal"
+                          placeholder="0.00"
+                          value={it.unitPriceFobText}
+                          readOnly={isLinkedToQuotation}
+                          onKeyDown={(e) => blockInvalidNumericKeys(e)}
+                          onPaste={(e) => blockInvalidNumericPaste(e)}
+                          onChange={(e) => handleOrderItemNumericChange(idx, 'unitPriceFob', e.target.value)}
+                          onKeyDownCapture={(e) => {
+                            if (!isLinkedToQuotation && e.key === 'Enter') {
                               e.preventDefault();
                               if (idx === items.length - 1) {
                                 handleAddItem(true);
@@ -981,26 +1576,28 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
                               }
                             }
                           }}
-                          className="h-7 text-xs text-right font-mono font-medium"
+                          className={`h-7 text-xs text-right font-mono font-medium ${isLinkedToQuotation ? 'bg-muted/40 text-muted-foreground cursor-not-allowed' : ''}`}
                           required
                         />
                       </td>
                       <td className="p-2 text-right font-mono font-bold">
                         {currencyCode} {lineFob.toFixed(2)}
                       </td>
-                      <td className="p-2 text-center">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleRemoveItem(idx)}
-                          disabled={items.length <= 1}
-                          className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
-                          title="Eliminar fila"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </td>
+                      {!isLinkedToQuotation && (
+                        <td className="p-2 text-center">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleRemoveItem(idx)}
+                            disabled={items.length <= 1}
+                            className="h-7 w-7 p-0 text-muted-foreground hover:text-destructive"
+                            title="Eliminar fila"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
@@ -1008,14 +1605,16 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
             </table>
           </div>
 
-          <div className="flex items-center justify-between text-[11px] text-muted-foreground px-1 pt-1">
-            <span>
-              💡 <b>Navegación ágil:</b> Presiona <kbd className="px-1 py-0.5 bg-muted rounded border font-mono text-[10px]">Enter</kbd> en el precio para crear una nueva fila automáticamente.
-            </span>
-            <span>
-              Valores numéricos seleccionables al tabular/enfocar.
-            </span>
-          </div>
+          {!isLinkedToQuotation && (
+            <div className="flex items-center justify-between text-[11px] text-muted-foreground px-1 pt-1">
+              <span>
+                💡 <b>Navegación ágil:</b> Presiona <kbd className="px-1 py-0.5 bg-muted rounded border font-mono text-[10px]">Enter</kbd> en el precio para crear una nueva fila automáticamente.
+              </span>
+              <span>
+                Valores numéricos seleccionables al tabular/enfocar.
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -1036,7 +1635,7 @@ export const NewImportOrderModal: React.FC<NewImportOrderModalProps> = ({
               <div>
                 <span className="text-[10px] text-muted-foreground uppercase block">Flete + Seguro</span>
                 <span className="font-mono text-xs text-muted-foreground">
-                  {currencyCode} {(Number(estimatedFreight) + Number(estimatedInsurance)).toFixed(2)}
+                  {currencyCode} {(estimatedFreightValue + estimatedInsuranceValue).toFixed(2)}
                 </span>
               </div>
               <div className="pl-3 border-l">

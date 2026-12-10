@@ -1,5 +1,6 @@
 import { apiClient } from '@/lib/axios';
 import type {
+  ConfirmImportPurchasePayload,
   CreatePurchasePayload,
   PayPurchasePayload,
   PurchasePaymentRecord,
@@ -87,6 +88,14 @@ export const purchasesApi = {
   createCreditNote: async (id: string, payload: { amount: number; reason: string; issueDate?: string; notes?: string }): Promise<{ note: { noteNumber: string }; purchase: PurchaseRecord }> => (await apiClient.post(`/purchases/${id}/credit-notes`, payload)).data,
   cancelPurchase: async (id: string): Promise<PurchaseRecord> => {
     const { data } = await apiClient.post<PurchaseRecord>(`/purchases/${id}/cancel`);
+    return data;
+  },
+
+  confirmImportPurchase: async (
+    id: string,
+    payload: ConfirmImportPurchasePayload,
+  ): Promise<{ id: string; importOrderStatus: string; status: string; amount: number; paidAmount: number; balance: number; purchaseDocNumber?: string }> => {
+    const { data } = await apiClient.post(`/purchases/${id}/confirm-import`, payload);
     return data;
   },
 

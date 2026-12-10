@@ -3,6 +3,7 @@ import { customsShipmentsApi } from '../services/customsShipmentsApi';
 import {
   type AddDocumentPayload,
   type AddEventPayload,
+  type UpdateShipmentPayload,
   type CustomsDocumentRecord,
   type CustomsEventRecord,
   type CustomsShipmentDetail,
@@ -42,12 +43,26 @@ export const useShipmentDetail = (shipmentId: string) => {
     },
   });
 
+  const updateShipmentMutation = useMutation<
+    CustomsShipmentDetail,
+    Error,
+    UpdateShipmentPayload
+  >({
+    mutationFn: (payload) => customsShipmentsApi.updateShipment(shipmentId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['customs-shipment', shipmentId] });
+      queryClient.invalidateQueries({ queryKey: ['customs-shipments'] });
+    },
+  });
+
   return {
     shipment: shipmentQuery.data,
     isLoading: shipmentQuery.isLoading,
     isError: shipmentQuery.isError,
     error: shipmentQuery.error,
     refetch: shipmentQuery.refetch,
+    updateShipment: updateShipmentMutation.mutateAsync,
+    isUpdatingShipment: updateShipmentMutation.isPending,
     addDocument: addDocumentMutation.mutateAsync,
     isAddingDocument: addDocumentMutation.isPending,
     addEvent: addEventMutation.mutateAsync,

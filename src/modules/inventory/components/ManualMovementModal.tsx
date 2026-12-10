@@ -25,6 +25,12 @@ interface ManualMovementModalProps {
   defaultSku?: string;
 }
 
+const emptyToUndefinedNumber = (v: unknown) => {
+  if (v === '' || v === null || v === undefined) return undefined;
+  const n = Number(v);
+  return Number.isNaN(n) ? undefined : n;
+};
+
 export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
   isOpen,
   onClose,
@@ -35,6 +41,8 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [balances, setBalances] = useState<InventoryBalance[]>([]);
   const [warehouses, setWarehouses] = useState<Array<{ warehouse_code: string; description: string }>>([]);
+  const [costMethod, setCostMethod] = useState<'PROMEDIO' | 'FIFO'>('PROMEDIO');
+  const todayStr = new Date().toISOString().split('T')[0];
 
   const {
     register,
@@ -49,24 +57,34 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
       sku: defaultSku,
       warehouse_code: 'ALM-01',
       direction: 'ENTRADA',
-      operation_type_code: '02',
+      operation_type_code: '28',
       quantity: 1,
-      unit_cost: 0,
-      document_type_code: '01',
+      unit_cost: undefined,
+      document_type_code: '00',
       document_serial: '',
       document_number: '',
+      movement_date: todayStr,
       notes: '',
     },
   });
 
   const direction = watch('direction');
   const selectedSku = watch('sku');
+  const selectedWarehouse = watch('warehouse_code') || 'ALM-01';
+  const operationTypeCode = watch('operation_type_code');
 
   useEffect(() => {
     if (isOpen) {
       inventoryApi.getStockBalances().then((res) => {
         setBalances(res.balances || []);
       }).catch((err) => console.error('Error cargando balances:', err));
+
+      inventoryApi.getCostConfig()
+        .then((cfg) => {
+          if (cfg?.currentMethod === 'FIFO') setCostMethod('FIFO');
+          else setCostMethod('PROMEDIO');
+        })
+        .catch(() => {});
 
       inventoryLedgerApi.getWarehouses()
         .then((data) => {
@@ -89,13 +107,23 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
   }, [isOpen]);
 
   useEffect(() => {
+    if (direction === 'ENTRADA' && ['01', '12', '13', '14', '15', '10', '25', '22'].includes(operationTypeCode)) {
+      setValue('operation_type_code', '28', { shouldValidate: true });
+    } else if (direction === 'SALIDA' && ['02', '16', '24', '08', '19', '03', '21'].includes(operationTypeCode)) {
+      setValue('operation_type_code', '28', { shouldValidate: true });
+    }
+  }, [direction, operationTypeCode, setValue]);
+
+  useEffect(() => {
     if (defaultSku) {
       setValue('sku', defaultSku);
     }
   }, [defaultSku, setValue]);
 
   const currentProduct = balances.find(
-    (b) => b.sku.toLowerCase() === (selectedSku || '').toLowerCase()
+    (b) =>
+      b.sku.toLowerCase() === (selectedSku || '').trim().toLowerCase() &&
+      (b.warehouseCode || 'ALM-01') === selectedWarehouse
   );
 
   useEffect(() => {
@@ -106,15 +134,20 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
         (currentProduct as any).costPrice ??
         0
       );
-      setValue('unit_cost', bookCost);
+      if (bookCost > 0) {
+        setValue('unit_cost', bookCost);
+      }
     }
-  }, [currentProduct?.sku, direction, setValue]);
+  }, [currentProduct?.sku, currentProduct?.warehouseCode, direction, setValue]);
 
   const onSubmit = async (data: ManualMovementFormData) => {
     setIsSubmitting(true);
     setServerError(null);
     try {
-      await inventoryApi.createManualMovement(data);
+      await inventoryApi.createManualMovement({
+        ...data,
+        sku: data.sku.trim().toUpperCase(),
+      });
       reset();
       onSuccess();
       onClose();
@@ -139,7 +172,7 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
         <div className="flex items-start gap-2.5 p-2.5 rounded-md bg-blue-500/10 border border-blue-500/20 text-blue-700 dark:text-blue-300 text-xs">
           <Info className="h-4 w-4 shrink-0 mt-0.5" />
           <p className="leading-snug">
-            <strong>Movimiento Interno:</strong> Asienta entradas o salidas físicas en un almacén (ajustes de inventario, compras, mermas, desmedros, saldo inicial). Para traslados entre dos almacenes con guía de remisión, use el botón <strong>Nueva Transferencia entre Almacenes</strong>.
+            <strong>Movimiento Interno con Asiento Automático:</strong> Registra operaciones excepcionales o de planta (mermas, desmedros, devoluciones, muestras o ajustes) generando su asiento en Libro Diario. Compras (<code>02</code>), Ventas (<code>01</code>), Importaciones (<code>18</code>) y Saldo Inicial (<code>16</code>) deben registrarse desde sus módulos dedicados.
           </p>
         </div>
 
@@ -176,8 +209,6 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
               >
                 {direction === 'ENTRADA' ? (
                   <>
-                    <option value="02">02 - Compra Nacional</option>
-                    <option value="16">16 - Saldo Inicial / Apertura de Inventario</option>
                     <option value="28">28 - Ajuste por Inventario Físico (Sobrante de Conteo)</option>
                     <option value="24">24 - Devolución del Cliente (Nota de Crédito)</option>
                     <option value="08">08 - Reposición por Nota de Débito (Proveedor)</option>
@@ -187,10 +218,9 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
                   </>
                 ) : (
                   <>
-                    <option value="01">01 - Venta Nacional</option>
+                    <option value="28">28 - Ajuste por Inventario Físico (Faltante de Conteo)</option>
                     <option value="13">13 - Mermas (Art. 37 LIR / Evaporación o manipuleo)</option>
                     <option value="14">14 - Desmedros (Deterioro cualitativo / Destrucción notarial)</option>
-                    <option value="28">28 - Ajuste por Inventario Físico (Faltante de Conteo)</option>
                     <option value="12">12 - Retiro de Bienes / Muestras / Promoción</option>
                     <option value="25">25 - Devolución a Proveedor</option>
                     <option value="10">10 - Salida a Producción / Materia Prima</option>
@@ -216,8 +246,8 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
               />
               <datalist id="sku-balance-options">
                 {balances.map((b) => (
-                  <option key={b.sku} value={b.sku}>
-                    {b.sku} — {b.description} ({b.currentStock} {b.sunatUnitCode || 'NIU'})
+                  <option key={`${b.warehouseCode || 'ALM-01'}-${b.sku}`} value={b.sku}>
+                    {b.warehouseCode || 'ALM-01'} · {b.sku} — {b.description} ({b.currentStock} {b.sunatUnitCode || 'NIU'})
                   </option>
                 ))}
               </datalist>
@@ -283,7 +313,8 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
                 type="number"
                 step="any"
                 min="0.0001"
-                {...register('quantity', { valueAsNumber: true })}
+                onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                {...register('quantity', { setValueAs: emptyToUndefinedNumber })}
                 className="mt-1 text-xs font-semibold"
               />
               {errors.quantity && <p className="text-destructive mt-0.5 text-[10px]">{errors.quantity.message}</p>}
@@ -298,10 +329,12 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
                   type="number"
                   step="0.0001"
                   min="0"
-                  {...register('unit_cost', { valueAsNumber: true })}
+                  onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                  {...register('unit_cost', { setValueAs: emptyToUndefinedNumber })}
                   className="mt-1 text-xs font-mono"
                   placeholder="0.0000"
                 />
+                {errors.unit_cost && <p className="text-destructive mt-0.5 text-[10px]">{errors.unit_cost.message}</p>}
                 <p className="text-[10px] text-muted-foreground mt-1">
                   💡 Precargado con costo en libros. Edítelo si este ingreso tuvo un costo distinto.
                 </p>
@@ -312,10 +345,29 @@ export const ManualMovementModal: React.FC<ManualMovementModalProps> = ({
                   Valorización Salida
                 </label>
                 <div className="h-8 px-2 flex items-center bg-muted/60 rounded-md text-[11px] text-muted-foreground mt-1">
-                  Automático por Costo Promedio Móvil
+                  Automático por {costMethod === 'FIFO' ? 'Método FIFO (PEPS)' : 'Costo Promedio Móvil'}
                 </div>
               </div>
             )}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="font-semibold text-muted-foreground uppercase text-[10px]">
+                Fecha del Movimiento
+              </label>
+              <Input
+                type="date"
+                max={todayStr}
+                {...register('movement_date')}
+                className="mt-1 h-8 text-xs font-mono"
+              />
+            </div>
+            <div>
+              {errors.operation_type_code && (
+                <p className="text-destructive text-[10px] mt-5">{errors.operation_type_code.message}</p>
+              )}
+            </div>
           </div>
 
           {/* Comprobante de Sustento (Tabla 10 SUNAT) */}

@@ -55,11 +55,36 @@ export interface PurchaseRecord {
   paidAmount: number;
   creditAmount?: number;
   pendingAmount: number;
-  status: 'PENDIENTE' | 'PAGO_PARCIAL' | 'PAGADA' | 'ANULADA';
+  status: 'PENDIENTE' | 'PENDIENTE_COMPRA' | 'PAGO_PARCIAL' | 'PAGADA' | 'ANULADA';
   receptionStatus?: 'PENDIENTE' | 'PARCIAL' | 'RECIBIDA';
   hasDifferences?: boolean;
   notes?: string | null;
   responsible?: string | null;
+  isImportOrder?: boolean;
+  importOrderStatus?: string;
+  incoterm?: string;
+  portOfOrigin?: string | null;
+  portOfDestination?: string | null;
+  transportMode?: string;
+  proformaNumber?: string | null;
+  purchaseDocNumber?: string | null;
+  purchaseDocUrl?: string | null;
+  purchaseConfirmedAt?: string | null;
+  purchaseConfirmedBy?: string | null;
+  quotationNumber?: string | null;
+  awardReason?: string | null;
+  supplierEmail?: string | null;
+  supplierPhone?: string | null;
+  supplierAddress?: string | null;
+  supplierBankName?: string | null;
+  supplierBankSwift?: string | null;
+  supplierBankIban?: string | null;
+  supplierBankAccount?: string | null;
+  supplierBankCurrency?: string | null;
+  totalFob?: number;
+  estimatedFreight?: number;
+  estimatedInsurance?: number;
+  documents?: Array<{ id: string; document_type?: string; document_number?: string; file_name?: string; storage_url?: string }>;
   itemsCount: number;
   items: PurchaseItemRecord[];
 }
@@ -78,7 +103,21 @@ export interface PayPurchasePayload {
   paymentDate?: string;
   paymentMethod?: string;
   bankName?: string;
-  /** Cuenta de tesorería (caja/banco) que se usa en el asiento del pago. */
   treasuryAccountId?: string;
+  referenceNumber?: string;
+  documentUrl?: string;
+  documentFileName?: string;
+}
+
+export interface ConfirmImportPurchasePayload {
+  purchaseDocNumber?: string;
+  purchaseDocUrl?: string;
+  documentFileName?: string;
+  paidAmount?: number;
+  paymentDate?: string;
+  paymentMethod?: string;
+  bankName?: string;
+  treasuryAccountId?: string;
+  notes?: string;
 }
 

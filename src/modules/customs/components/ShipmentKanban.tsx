@@ -108,7 +108,18 @@ export const ShipmentKanban: React.FC<ShipmentKanbanProps> = ({
             {/* Listado de Tarjetas */}
             <div className="space-y-3 flex-1 overflow-y-auto">
               {items.map((shipment) => {
-                const isArrivedOrReady = col.id === 'ARRIBADO' || col.id === 'EN_DESPACHO';
+                const hasDeclaration = (shipment.declarations_count ?? 0) > 0;
+                const hasBroker = Boolean(
+                  shipment.customs_broker_id || shipment.broker_name
+                );
+                const isReadyForDam =
+                  (shipment.status === 'ARRIBADO' ||
+                    (shipment.status === 'EN_DESPACHO' && !hasDeclaration)) &&
+                  hasBroker;
+                const needsBrokerForDam =
+                  (shipment.status === 'ARRIBADO' ||
+                    (shipment.status === 'EN_DESPACHO' && !hasDeclaration)) &&
+                  !hasBroker;
                 return (
                   <Card
                     key={shipment.id}
@@ -135,11 +146,14 @@ export const ShipmentKanban: React.FC<ShipmentKanbanProps> = ({
                       {/* Proveedor y Origen */}
                       <div className="text-xs">
                         <p className="font-medium text-foreground truncate" title={shipment.supplier_name}>
-                          {shipment.supplier_name || 'Shenzhen Tech Ltd (China)'}
+                          {shipment.supplier_name || 'Proveedor por confirmar'}
                         </p>
                         <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
                           <MapPin className="h-3 w-3 text-muted-foreground/80 shrink-0" />
-                          <span>Origen: {shipment.origin_country_code || 'CN'} ➔ Aduana {shipment.destination_customs || '118 - Callao'}</span>
+                          <span>
+                            Origen: {shipment.origin_port || shipment.origin_country_code || '—'} ➔{' '}
+                            {shipment.destination_port || `Aduana ${shipment.destination_customs || '118 - Callao'}`}
+                          </span>
                         </p>
                       </div>
 
@@ -148,7 +162,7 @@ export const ShipmentKanban: React.FC<ShipmentKanbanProps> = ({
                         <div className="flex justify-between items-center text-muted-foreground">
                           <span>Doc. Embarque (BL/AWB):</span>
                           <span className="font-semibold text-foreground">
-                            BL-{shipment.shipment_number.replace('EXP-', '')}-CN
+                            {shipment.transport_doc_number || 'Por registrar (BL/AWB)'}
                           </span>
                         </div>
                         <div className="flex justify-between items-center text-muted-foreground">
@@ -162,14 +176,14 @@ export const ShipmentKanban: React.FC<ShipmentKanbanProps> = ({
                         </div>
                       </div>
 
-                      {/* Botón de Traspaso Directo al Paso 3 */}
+                      {/* Botón de Traspaso Directo al Paso 4 */}
                       <div className="pt-2 border-t border-border/50 flex items-center justify-between text-xs">
                         <span className="text-[10px] text-muted-foreground flex items-center gap-1">
                           <ExternalLink className="h-3 w-3" />
                           Ver Tracking 360°
                         </span>
 
-                        {isArrivedOrReady && onNavigateToDam && (
+                        {isReadyForDam && onNavigateToDam ? (
                           <Button
                             size="sm"
                             variant="default"
@@ -180,10 +194,14 @@ export const ShipmentKanban: React.FC<ShipmentKanbanProps> = ({
                             className="h-7 text-[11px] gap-1 px-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
                           >
                             <FileCheck className="h-3 w-3" />
-                            Numerar DAM (Paso 3)
+                            Numerar DAM (Paso 4)
                             <ArrowRight className="h-3 w-3" />
                           </Button>
-                        )}
+                        ) : needsBrokerForDam ? (
+                          <span className="text-[10px] font-medium text-amber-500">
+                            Falta Agente Aduanero
+                          </span>
+                        ) : null}
                       </div>
                     </CardContent>
                   </Card>

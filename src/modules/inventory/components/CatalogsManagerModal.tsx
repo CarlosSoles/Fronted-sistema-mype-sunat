@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Dialog,
@@ -53,6 +53,14 @@ export const CatalogsManagerModal: React.FC<CatalogsManagerModalProps> = ({
 }) => {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<'brands' | 'models' | 'categories' | 'manufacturers' | 'tags' | 'units'>(defaultTab);
+
+  useEffect(() => {
+    if (isOpen) {
+      setActiveTab(defaultTab);
+      setEditingItem(null);
+      setErrorMsg(null);
+    }
+  }, [isOpen, defaultTab]);
 
   // Estados de formularios para nuevos registros
   const [brandName, setBrandName] = useState('');
@@ -133,7 +141,19 @@ export const CatalogsManagerModal: React.FC<CatalogsManagerModalProps> = ({
 
   // Mutaciones de Creación
   const createBrandMut = useMutation({
-    mutationFn: () => inventoryApi.createBrand({ name: brandName, code: brandCode || undefined, description: brandDesc || undefined }),
+    mutationFn: () => {
+      if (brandName.trim().length < 2) {
+        return Promise.reject(new Error('El nombre de la marca debe tener al menos 2 caracteres.'));
+      }
+      if (brandCode.trim() && !/^[A-Za-z0-9-]{2,15}$/.test(brandCode.trim())) {
+        return Promise.reject(new Error('El código nemotécnico debe tener de 2 a 15 caracteres sin espacios.'));
+      }
+      return inventoryApi.createBrand({
+        name: brandName.trim(),
+        code: brandCode.trim().toUpperCase() || undefined,
+        description: brandDesc.trim() || undefined,
+      });
+    },
     onSuccess: () => {
       setBrandName('');
       setBrandCode('');
@@ -142,16 +162,21 @@ export const CatalogsManagerModal: React.FC<CatalogsManagerModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ['inventory-catalogs-brands'] });
       showSuccess('Marca registrada y guardada en base de datos con éxito');
     },
-    onError: (err: any) => showError(err?.response?.data?.message || 'Error al registrar la marca'),
+    onError: (err: any) => showError(err?.response?.data?.message || err?.message || 'Error al registrar la marca'),
   });
 
   const createModelMut = useMutation({
-    mutationFn: () => inventoryApi.createModel({
-      name: modelName,
-      code: modelCode || undefined,
-      brand_name: modelBrand || undefined,
-      description: modelDesc || undefined,
-    }),
+    mutationFn: () => {
+      if (modelName.trim().length < 2) {
+        return Promise.reject(new Error('El nombre del modelo debe tener al menos 2 caracteres.'));
+      }
+      return inventoryApi.createModel({
+        name: modelName.trim(),
+        code: modelCode.trim().toUpperCase() || undefined,
+        brand_name: modelBrand.trim() || undefined,
+        description: modelDesc.trim() || undefined,
+      });
+    },
     onSuccess: () => {
       setModelName('');
       setModelCode('');
@@ -161,16 +186,21 @@ export const CatalogsManagerModal: React.FC<CatalogsManagerModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ['inventory-catalogs-models'] });
       showSuccess('Modelo registrado y guardado en base de datos con éxito');
     },
-    onError: (err: any) => showError(err?.response?.data?.message || 'Error al registrar el modelo'),
+    onError: (err: any) => showError(err?.response?.data?.message || err?.message || 'Error al registrar el modelo'),
   });
 
   const createCatMut = useMutation({
-    mutationFn: () => inventoryApi.createCategory({
-      name: catName,
-      code: catCode || undefined,
-      sunat_code: catSunatCode || undefined,
-      description: catDesc || undefined,
-    }),
+    mutationFn: () => {
+      if (catName.trim().length < 2) {
+        return Promise.reject(new Error('El nombre de la categoría debe tener al menos 2 caracteres.'));
+      }
+      return inventoryApi.createCategory({
+        name: catName.trim(),
+        code: catCode.trim().toUpperCase() || undefined,
+        sunat_code: catSunatCode.trim() || undefined,
+        description: catDesc.trim() || undefined,
+      });
+    },
     onSuccess: () => {
       setCatName('');
       setCatCode('');
@@ -180,16 +210,24 @@ export const CatalogsManagerModal: React.FC<CatalogsManagerModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ['inventory-catalogs-categories'] });
       showSuccess('Categoría registrada y guardada en base de datos con éxito');
     },
-    onError: (err: any) => showError(err?.response?.data?.message || 'Error al registrar la categoría'),
+    onError: (err: any) => showError(err?.response?.data?.message || err?.message || 'Error al registrar la categoría'),
   });
 
   const createManufMut = useMutation({
-    mutationFn: () => inventoryApi.createManufacturer({
-      name: manufName,
-      country_code: manufCountry,
-      website: manufWeb || undefined,
-      contact_info: manufContact || undefined,
-    }),
+    mutationFn: () => {
+      if (manufName.trim().length < 2) {
+        return Promise.reject(new Error('La razón social del fabricante debe tener al menos 2 caracteres.'));
+      }
+      if (manufWeb.trim() && !/^https?:\/\/.+/i.test(manufWeb.trim())) {
+        return Promise.reject(new Error('El sitio web debe iniciar con http:// o https://.'));
+      }
+      return inventoryApi.createManufacturer({
+        name: manufName.trim(),
+        country_code: manufCountry,
+        website: manufWeb.trim() || undefined,
+        contact_info: manufContact.trim() || undefined,
+      });
+    },
     onSuccess: () => {
       setManufName('');
       setManufWeb('');
@@ -198,7 +236,7 @@ export const CatalogsManagerModal: React.FC<CatalogsManagerModalProps> = ({
       queryClient.invalidateQueries({ queryKey: ['inventory-catalogs-manufacturers'] });
       showSuccess('Fabricante registrado y guardado en base de datos con éxito');
     },
-    onError: (err: any) => showError(err?.response?.data?.message || 'Error al registrar el fabricante'),
+    onError: (err: any) => showError(err?.response?.data?.message || err?.message || 'Error al registrar el fabricante'),
   });
 
   const createTagMut = useMutation({

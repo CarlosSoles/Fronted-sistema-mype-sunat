@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -7,7 +7,7 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog';
 import { Button, Input } from '@/components/ui';
-import { FileUp, ShieldCheck, UploadCloud, Paperclip, FileText, CheckCircle2, Loader2 } from 'lucide-react';
+import { FileUp, ShieldCheck, UploadCloud, Paperclip, FileText, CheckCircle2, Loader2, Lock } from 'lucide-react';
 import type { AddOrderDocumentPayload, ImportOrderRecord } from '../services/importOrdersApi';
 
 interface AddOrderDocumentModalProps {
@@ -17,23 +17,24 @@ interface AddOrderDocumentModalProps {
   onSuccess: () => void;
   onSubmit: (payload: AddOrderDocumentPayload) => Promise<void>;
   defaultStageIndex?: number;
+  lockStage?: boolean;
 }
 
 const STAGE_OPTIONS = [
-  { index: 0, name: 'Solicitud', defaultDoc: 'SOLICITUD', defaultLabel: 'Requerimiento Interno' },
-  { index: 1, name: 'Aprobación / OC', defaultDoc: 'ORDEN_COMPRA', defaultLabel: 'Orden de Compra' },
-  { index: 2, name: 'Proforma', defaultDoc: 'PROFORMA', defaultLabel: 'Factura Proforma' },
-  { index: 3, name: 'Embarque', defaultDoc: 'BL_GUIA_AEREA', defaultLabel: 'B/L (Bill of Lading) o Guía Aérea' },
-  { index: 4, name: 'Tránsito', defaultDoc: 'POLIZA_SEGURO', defaultLabel: 'Póliza de Seguro de Transporte' },
-  { index: 5, name: 'Arribo', defaultDoc: 'AVISO_LLEGADA', defaultLabel: 'Aviso de Llegada / Volante' },
-  { index: 6, name: 'Almacén Aduanero', defaultDoc: 'INGRESO_ALMACEN', defaultLabel: 'Tarja / Ingreso Depósito Temporal' },
-  { index: 7, name: 'DAM', defaultDoc: 'DAM_DUA', defaultLabel: 'Declaración Aduanera DAM / DUA 10' },
-  { index: 8, name: 'Canal', defaultDoc: 'ASIGNACION_CANAL', defaultLabel: 'Resolución / Control de Canal SUNAT' },
-  { index: 9, name: 'Tributos', defaultDoc: 'LIQUIDACION_TRIBUTOS', defaultLabel: 'Comprobante de Pago CDA Tributos' },
-  { index: 10, name: 'Levante', defaultDoc: 'LEVANTE_AUTORIZADO', defaultLabel: 'Constancia de Levante Autorizado' },
-  { index: 11, name: 'Retiro', defaultDoc: 'GUIA_RETIRO', defaultLabel: 'Guía de Remisión / Pase de Salida' },
-  { index: 12, name: 'Recepción', defaultDoc: 'ACTA_RECEPCION', defaultLabel: 'Acta de Recepción de Mercancías' },
-  { index: 13, name: 'Costeo', defaultDoc: 'HOJA_COSTEO', defaultLabel: 'Liquidación Landed Cost NIC 2' },
+  { index: 0, name: 'Solicitud', defaultDoc: 'SOLICITUD', defaultLabel: 'Requerimiento Interno', allowedDocs: ['SOLICITUD', 'OTRO'] },
+  { index: 1, name: 'Aprobación / OC', defaultDoc: 'ORDEN_COMPRA', defaultLabel: 'Orden de Compra', allowedDocs: ['ORDEN_COMPRA', 'OTRO'] },
+  { index: 2, name: 'Proforma', defaultDoc: 'PROFORMA', defaultLabel: 'Factura Proforma', allowedDocs: ['PROFORMA', 'FACTURA_COMERCIAL', 'OTRO'] },
+  { index: 3, name: 'Embarque', defaultDoc: 'BL_GUIA_AEREA', defaultLabel: 'B/L o Guía Aérea', allowedDocs: ['BL_GUIA_AEREA', 'FACTURA_COMERCIAL', 'CERTIFICADO_ORIGEN', 'OTRO'] },
+  { index: 4, name: 'Tránsito', defaultDoc: 'POLIZA_SEGURO', defaultLabel: 'Póliza de Seguro / Packing List', allowedDocs: ['POLIZA_SEGURO', 'PACKING_LIST', 'CERTIFICADO_ORIGEN', 'OTRO'] },
+  { index: 5, name: 'Arribo', defaultDoc: 'AVISO_LLEGADA', defaultLabel: 'Aviso de Llegada / Volante', allowedDocs: ['AVISO_LLEGADA', 'OTRO'] },
+  { index: 6, name: 'Almacén Aduanero', defaultDoc: 'INGRESO_ALMACEN', defaultLabel: 'Tarja / Depósito Temporal', allowedDocs: ['INGRESO_ALMACEN', 'OTRO'] },
+  { index: 7, name: 'DAM', defaultDoc: 'DAM_DUA', defaultLabel: 'Declaración Aduanera DAM / DUA 10', allowedDocs: ['DAM_DUA', 'OTRO'] },
+  { index: 8, name: 'Canal', defaultDoc: 'ASIGNACION_CANAL', defaultLabel: 'Control de Canal SUNAT', allowedDocs: ['ASIGNACION_CANAL', 'OTRO'] },
+  { index: 9, name: 'Tributos', defaultDoc: 'LIQUIDACION_TRIBUTOS', defaultLabel: 'Pago CDA Tributos', allowedDocs: ['LIQUIDACION_TRIBUTOS', 'OTRO'] },
+  { index: 10, name: 'Levante', defaultDoc: 'LEVANTE_AUTORIZADO', defaultLabel: 'Constancia de Levante Autorizado', allowedDocs: ['LEVANTE_AUTORIZADO', 'OTRO'] },
+  { index: 11, name: 'Retiro', defaultDoc: 'GUIA_RETIRO', defaultLabel: 'Guía de Remisión / Pase de Salida', allowedDocs: ['GUIA_RETIRO', 'OTRO'] },
+  { index: 12, name: 'Recepción', defaultDoc: 'ACTA_RECEPCION', defaultLabel: 'Acta de Recepción de Mercancías', allowedDocs: ['ACTA_RECEPCION', 'OTRO'] },
+  { index: 13, name: 'Costeo', defaultDoc: 'HOJA_COSTEO', defaultLabel: 'Liquidación Landed Cost NIC 2', allowedDocs: ['HOJA_COSTEO', 'OTRO'] },
 ];
 
 const DOCUMENT_TYPES = [
@@ -54,8 +55,11 @@ const DOCUMENT_TYPES = [
   { code: 'ACTA_RECEPCION', label: 'Acta de Recepción en Almacén' },
   { code: 'HOJA_COSTEO', label: 'Liquidación Landed Cost (NIC 2 Inventarios)' },
   { code: 'SOLICITUD', label: 'Requerimiento Interno de Compra' },
-  { code: 'OTRO', label: 'Otro Documento de Sustento Tributario/Aduanero' },
+  { code: 'OTRO', label: 'Otro Documento Adicional de esta Etapa' },
 ];
+
+const MAX_DOC_SIZE_BYTES = 10 * 1024 * 1024;
+const ALLOWED_EXTENSIONS = ['.pdf', '.png', '.jpg', '.jpeg', '.xml', '.xlsx', '.xls'];
 
 export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
   isOpen,
@@ -64,6 +68,7 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
   onSuccess,
   onSubmit,
   defaultStageIndex,
+  lockStage = false,
 }) => {
   const initialIndex = defaultStageIndex !== undefined ? defaultStageIndex : order.currentStageIndex;
   const initialStage = STAGE_OPTIONS[initialIndex] || STAGE_OPTIONS[0];
@@ -71,18 +76,43 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const docNumberInputRef = useRef<HTMLInputElement>(null);
 
-  const [stageIndex, setStageIndex] = useState<number>(initialIndex);
+  const [stageIndex, setStageIndex] = useState<number>(initialStage.index);
   const [documentType, setDocumentType] = useState<string>(initialStage.defaultDoc);
   const [documentNumber, setDocumentNumber] = useState<string>('');
   const [fileName, setFileName] = useState<string>('');
   const [storageUrl, setStorageUrl] = useState<string>('');
   const [fileHash, setFileHash] = useState<string>('');
-  const [fileSizeBytes, setFileSizeBytes] = useState<number>(1024 * 256);
+  const [fileSizeBytes, setFileSizeBytes] = useState<number>(0);
   const [mimeType, setMimeType] = useState<string>('application/pdf');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isHashing, setIsHashing] = useState(false);
+  const [isReadingFile, setIsReadingFile] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const maxAllowedStage =
+    order.status === 'PENDIENTE_COMPRA' || order.status === 'CANCELADA'
+      ? -1
+      : order.shipment
+        ? Math.min(13, Math.max(3, order.currentStageIndex + 1))
+        : Math.min(2, order.currentStageIndex + 1);
+
+  const availableStageOptions = useMemo(
+    () =>
+      STAGE_OPTIONS.filter((st) =>
+        lockStage ? st.index === stageIndex : st.index <= Math.max(0, maxAllowedStage),
+      ),
+    [lockStage, maxAllowedStage, stageIndex],
+  );
+
+  const currentStageOption = useMemo(
+    () => STAGE_OPTIONS.find((s) => s.index === stageIndex) || STAGE_OPTIONS[0],
+    [stageIndex],
+  );
+
+  const allowedDocumentOptions = useMemo(
+    () => DOCUMENT_TYPES.filter((dt) => currentStageOption.allowedDocs.includes(dt.code)),
+    [currentStageOption],
+  );
 
   const calculateRealSha256 = async (file: File): Promise<string> => {
     const arrayBuffer = await file.arrayBuffer();
@@ -91,95 +121,127 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
     return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
   };
 
-  const generateSimulatedHash = () => {
-    const chars = '0123456789abcdef';
-    let h = '';
-    for (let i = 0; i < 64; i++) {
-      h += chars[Math.floor(Math.random() * chars.length)];
-    }
-    setFileHash(h);
-  };
+  const readFileAsDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') resolve(reader.result);
+        else reject(new Error('No se pudo leer el archivo.'));
+      };
+      reader.onerror = () => reject(new Error('Error leyendo archivo.'));
+      reader.readAsDataURL(file);
+    });
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const lowerName = file.name.toLowerCase();
+    const hasAllowedExt = ALLOWED_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
+    if (!hasAllowedExt) {
+      setError('Formato de archivo no permitido. Usa PDF, XML, XLSX, XLS, JPG o PNG.');
+      e.target.value = '';
+      return;
+    }
+
+    if (file.size > MAX_DOC_SIZE_BYTES) {
+      setError('El archivo excede el límite máximo permitido de 10 MB.');
+      e.target.value = '';
+      return;
+    }
+
     setError(null);
-    setIsHashing(true);
+    setIsReadingFile(true);
     setSelectedFile(file);
     setFileName(file.name);
     setFileSizeBytes(file.size);
     setMimeType(file.type || 'application/pdf');
 
-    // Generar URL interna limpia en segundo plano (sin exponer al usuario)
-    setStorageUrl(`/documents/customs/${order.orderNumber}/${file.name}`);
-
     try {
-      const realHash = await calculateRealSha256(file);
+      const [dataUrl, realHash] = await Promise.all([
+        readFileAsDataUrl(file),
+        calculateRealSha256(file).catch(() => ''),
+      ]);
+      setStorageUrl(dataUrl);
       setFileHash(realHash);
     } catch {
-      generateSimulatedHash();
+      setSelectedFile(null);
+      setFileName('');
+      setStorageUrl('');
+      setFileHash('');
+      setError('No se pudo procesar el archivo seleccionado.');
     } finally {
-      setIsHashing(false);
+      setIsReadingFile(false);
+    }
+  };
+
+  const resetForStage = (idx: number) => {
+    const st = STAGE_OPTIONS[idx] || STAGE_OPTIONS[0];
+    setStageIndex(st.index);
+    setDocumentType(st.defaultDoc);
+    setDocumentNumber('');
+    setSelectedFile(null);
+    setFileName('');
+    setStorageUrl('');
+    setFileHash('');
+    setFileSizeBytes(0);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
   const handleStageChange = (idx: number) => {
-    setStageIndex(idx);
-    const st = STAGE_OPTIONS[idx];
-    if (st) {
-      setDocumentType(st.defaultDoc);
-      // Sugerir formato de documento amigable si está vacío
-      if (!documentNumber) {
-        setDocumentNumber(`DOC-${order.orderNumber}-${st.defaultDoc}`);
-      }
-      if (!selectedFile) {
-        const defaultName = `${st.defaultDoc.toLowerCase()}_${order.orderNumber.toLowerCase()}.pdf`;
-        setFileName(defaultName);
-        setStorageUrl(`/documents/customs/${order.orderNumber}/${defaultName}`);
-        generateSimulatedHash();
-      }
-    }
+    if (lockStage) return;
+    setError(null);
+    resetForStage(idx);
   };
 
-  // Inicializar y enfocar al abrir
   useEffect(() => {
     if (isOpen) {
-      const idx = defaultStageIndex !== undefined ? defaultStageIndex : order.currentStageIndex;
-      handleStageChange(idx);
+      const requested = defaultStageIndex !== undefined ? defaultStageIndex : order.currentStageIndex;
+      const safeIdx = lockStage
+        ? requested
+        : Math.min(requested, Math.max(0, maxAllowedStage));
+      resetForStage(safeIdx);
       setError(null);
       setTimeout(() => {
         docNumberInputRef.current?.focus();
-        docNumberInputRef.current?.select();
       }, 80);
     }
-  }, [isOpen, defaultStageIndex, order.currentStageIndex]);
+  }, [isOpen, defaultStageIndex, order.currentStageIndex, lockStage, maxAllowedStage]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!documentNumber.trim()) {
-      setError('Por favor indique el número o identificador del comprobante oficial.');
+    setError(null);
+
+    if (!currentStageOption.allowedDocs.includes(documentType)) {
+      setError(`El tipo de documento seleccionado no corresponde a la etapa "${currentStageOption.name}".`);
       return;
     }
 
-    const effectiveFileName = selectedFile ? selectedFile.name : (fileName.trim() || `${documentType.toLowerCase()}_${order.orderNumber.toLowerCase()}.pdf`);
-    const effectiveStorageUrl = storageUrl.trim() || `/documents/customs/${order.orderNumber}/${effectiveFileName}`;
+    const trimmedDocNum = documentNumber.trim().toUpperCase();
+    if (!/^[A-Z0-9\-_.\/]{3,60}$/.test(trimmedDocNum)) {
+      setError('El N° de Documento / Comprobante oficial debe tener entre 3 y 60 caracteres válidos (letras, números, -, _, . o /).');
+      return;
+    }
+
+    if (!selectedFile || !storageUrl) {
+      setError('Debe seleccionar y cargar el archivo físico real del documento (PDF, XML, XLSX o imagen).');
+      return;
+    }
 
     setIsSubmitting(true);
-    setError(null);
-
     try {
-      const st = STAGE_OPTIONS[stageIndex] || STAGE_OPTIONS[0];
       await onSubmit({
-        stageIndex,
-        stageName: st.name,
+        stageIndex: currentStageOption.index,
+        stageName: currentStageOption.name,
         documentType,
-        documentNumber: documentNumber.trim(),
-        fileName: effectiveFileName,
-        storageUrl: effectiveStorageUrl,
+        documentNumber: trimmedDocNum,
+        fileName: selectedFile.name,
+        storageUrl,
         fileHash: fileHash.trim() || undefined,
-        fileSizeBytes: fileSizeBytes || (1024 * 256),
-        mimeType: mimeType || 'application/pdf',
+        fileSizeBytes: selectedFile.size,
+        mimeType: selectedFile.type || mimeType || 'application/pdf',
         isMandatory: true,
         uploadedBy: 'Operador Comercio Exterior',
       });
@@ -206,7 +268,8 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
                   Adjuntar Documento a Checklist
                 </DialogTitle>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Orden <span className="font-mono font-semibold text-primary">{order.orderNumber}</span> — Repositorio y trazabilidad aduanera
+                  Orden <span className="font-mono font-semibold text-primary">{order.orderNumber}</span> — Etapa{' '}
+                  <strong>{currentStageOption.index}. {currentStageOption.name}</strong>
                 </p>
               </div>
             </div>
@@ -219,12 +282,12 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
               </div>
             )}
 
-            {/* Zona de Carga de Archivo (Drag & Drop) */}
+            {/* Zona de Carga de Archivo */}
             <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center transition-all hover:border-primary/50">
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,.png,.jpg,.jpeg,.xml,.xlsx,.xls,.zip"
+                accept=".pdf,.png,.jpg,.jpeg,.xml,.xlsx,.xls"
                 onChange={handleFileChange}
                 className="hidden"
                 id="order-doc-file-input"
@@ -236,15 +299,15 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
                       <FileText className="h-5 w-5" />
                     </div>
                     <div className="truncate">
-                      <p className="font-bold text-foreground truncate">{selectedFile.name}</p>
+                      <p className="font-bold text-foreground truncate">{fileName}</p>
                       <p className="text-[11px] text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                        <span>{(selectedFile.size / 1024).toFixed(1)} KB</span>
+                        <span>{(fileSizeBytes / 1024).toFixed(1)} KB</span>
                         <span>·</span>
-                        <span className="uppercase">{selectedFile.name.split('.').pop() || 'PDF'}</span>
+                        <span className="uppercase">{fileName.split('.').pop() || 'PDF'}</span>
                         <span>·</span>
                         <span className="text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-0.5">
                           <CheckCircle2 className="h-3 w-3" />
-                          Listo para resguardo
+                          {isReadingFile || !storageUrl ? 'Procesando archivo...' : 'Archivo real listo'}
                         </span>
                       </p>
                     </div>
@@ -264,10 +327,10 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
                   <UploadCloud className="h-9 w-9 text-primary mx-auto opacity-80" />
                   <div>
                     <p className="text-xs font-semibold text-foreground">
-                      Arrastra o selecciona el documento de importación
+                      Selecciona el archivo correspondiente a {currentStageOption.defaultLabel} *
                     </p>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      Admite PDF, XML, XLSX, JPG o PNG (máx. 25 MB)
+                      Admite PDF, XML, XLSX, JPG o PNG (máx. 10 MB · obligatorio)
                     </p>
                   </div>
                   <Button
@@ -287,15 +350,25 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
             {/* Clasificación del Documento */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide block mb-1">
-                  Etapa del Flujo Aduanero
+                <label
+                  htmlFor="doc-stage-select"
+                  className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide flex items-center justify-between mb-1"
+                >
+                  <span>Etapa del Flujo Aduanero</span>
+                  {lockStage && (
+                    <span className="inline-flex items-center gap-0.5 text-[10px] text-amber-600 font-normal normal-case">
+                      <Lock className="h-2.5 w-2.5" /> Fijada
+                    </span>
+                  )}
                 </label>
                 <select
+                  id="doc-stage-select"
                   value={stageIndex}
+                  disabled={lockStage}
                   onChange={(e) => handleStageChange(parseInt(e.target.value, 10))}
-                  className="w-full h-8 text-xs bg-background border border-input rounded-md px-2 font-medium focus:ring-1 focus:ring-primary"
+                  className="w-full h-8 text-xs bg-background border border-input rounded-md px-2 font-medium focus:ring-1 focus:ring-primary disabled:opacity-65 disabled:cursor-not-allowed"
                 >
-                  {STAGE_OPTIONS.map((st) => (
+                  {availableStageOptions.map((st) => (
                     <option key={st.index} value={st.index}>
                       {st.index}. {st.name} ({st.defaultLabel})
                     </option>
@@ -304,15 +377,19 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
               </div>
 
               <div>
-                <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide block mb-1">
-                  Tipo de Documento
+                <label
+                  htmlFor="doc-type-select"
+                  className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide block mb-1"
+                >
+                  Tipo de Documento Permitido
                 </label>
                 <select
+                  id="doc-type-select"
                   value={documentType}
                   onChange={(e) => setDocumentType(e.target.value)}
                   className="w-full h-8 text-xs bg-background border border-input rounded-md px-2 font-medium focus:ring-1 focus:ring-primary"
                 >
-                  {DOCUMENT_TYPES.map((dt) => (
+                  {allowedDocumentOptions.map((dt) => (
                     <option key={dt.code} value={dt.code}>
                       {dt.label}
                     </option>
@@ -323,31 +400,35 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
 
             {/* Identificación Oficial del Comprobante */}
             <div>
-              <label className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide block mb-1">
+              <label
+                htmlFor="doc-official-number"
+                className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide block mb-1"
+              >
                 N° de Documento / Comprobante Oficial *
               </label>
               <Input
+                id="doc-official-number"
                 ref={docNumberInputRef}
                 value={documentNumber}
-                onChange={(e) => setDocumentNumber(e.target.value)}
-                onFocus={(e) => e.target.select()}
-                placeholder="ej: 118-2026-10-123456 (DAM), MAEU123456 (B/L) o INV-2026-99"
-                className="h-8 text-xs font-mono font-semibold"
+                maxLength={60}
+                onChange={(e) => setDocumentNumber(e.target.value.toUpperCase())}
+                placeholder={`ej: ${currentStageOption.defaultDoc}-${order.orderNumber}`}
+                className="h-8 text-xs font-mono font-semibold uppercase"
                 required
               />
               <p className="text-[11px] text-muted-foreground mt-1">
-                Número oficial emitido por SUNAT, la naviera, almacén o el proveedor extranjero.
+                Solo se muestran documentos válidos para la etapa <strong>{currentStageOption.name}</strong>.
               </p>
             </div>
 
-            {/* Insignia de Seguridad e Integridad Criptográfica (Informativa, no editable) */}
+            {/* Insignia de Seguridad e Integridad Criptográfica */}
             <div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 p-3 text-xs space-y-1">
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
                   <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   Custodia Digital e Integridad Tributaria (SUNAT)
                 </span>
-                {isHashing ? (
+                {isReadingFile ? (
                   <span className="text-[10px] text-primary animate-pulse font-mono flex items-center gap-1">
                     <Loader2 className="h-3 w-3 animate-spin" />
                     Calculando SHA-256...
@@ -374,7 +455,7 @@ export const AddOrderDocumentModal: React.FC<AddOrderDocumentModalProps> = ({
             <Button
               type="submit"
               size="sm"
-              disabled={isSubmitting || isHashing}
+              disabled={isSubmitting || isReadingFile}
               className="gap-1.5 h-8 text-xs font-semibold px-4 bg-primary"
             >
               {isSubmitting ? (

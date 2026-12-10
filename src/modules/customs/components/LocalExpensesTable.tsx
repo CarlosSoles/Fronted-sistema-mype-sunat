@@ -48,7 +48,7 @@ export const LocalExpensesTable: React.FC<LocalExpensesTableProps> = ({
         </h4>
         <Button size="sm" variant="outline" className="h-7 text-xs gap-1" onClick={onOpenAddModal}>
           <Plus className="h-3.5 w-3.5" />
-          Registrar Factura Local
+          Registrar Factura Local (Opcional)
         </Button>
       </div>
 
@@ -69,7 +69,7 @@ export const LocalExpensesTable: React.FC<LocalExpensesTableProps> = ({
             {expenses.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-20 text-center text-xs text-muted-foreground">
-                  No se han registrado facturas locales (almacenaje, agente, transporte).
+                  No se han registrado facturas locales opcionales (almacenaje, agente, transporte). Si no tuviste gastos locales adicionales, puedes aprobar directamente abajo.
                 </TableCell>
               </TableRow>
             ) : (

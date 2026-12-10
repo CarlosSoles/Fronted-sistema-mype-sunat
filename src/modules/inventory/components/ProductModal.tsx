@@ -43,6 +43,12 @@ interface ProductModalProps {
   mode?: 'create' | 'edit';
 }
 
+const emptyToUndefinedNumber = (v: unknown) => {
+  if (v === '' || v === null || v === undefined) return undefined;
+  const n = Number(v);
+  return Number.isNaN(n) ? undefined : n;
+};
+
 export const ProductModal: React.FC<ProductModalProps> = ({
   isOpen,
   onClose,
@@ -55,6 +61,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
   const [activeTab, setActiveTab] = useState<'general' | 'origin' | 'pricing' | 'variants' | 'presentations' | 'suppliers'>('general');
   const [newAttributeInput, setNewAttributeInput] = useState('');
   const [isCatalogsModalOpen, setIsCatalogsModalOpen] = useState(false);
+  const [catalogDefaultTab, setCatalogDefaultTab] = useState<'brands' | 'models' | 'categories' | 'manufacturers' | 'tags' | 'units'>('brands');
 
   // Catálogos cargados desde la BD
   const [brands, setBrands] = useState<Array<{ id: string; name: string }>>([]);
@@ -95,7 +102,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       sunat_type_code: '01',
       sunat_unit_code: 'NIU',
       tax_affectation: '10',
-      min_stock_alert: 0,
+      min_stock_alert: undefined,
       cost_price: undefined,
       sale_price: undefined,
       wholesale_price: undefined,
@@ -269,7 +276,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
           sunat_type_code: '01',
           sunat_unit_code: 'NIU',
           tax_affectation: '10',
-          min_stock_alert: 0,
+          min_stock_alert: undefined,
           cost_price: undefined,
           sale_price: undefined,
           wholesale_price: undefined,
@@ -307,12 +314,34 @@ export const ProductModal: React.FC<ProductModalProps> = ({
     }
   };
 
-  const onInvalid = (errores: Record<string, { message?: string }>) => {
-    setServerError('Revisa los campos obligatorios marcados en el formulario.');
-    if (errores.sku || errores.description || errores.sunat_unit_code) setActiveTab('general');
-    else if (errores.barcode || errores.hs_code || errores.weight_kg || errores.volume_m3) setActiveTab('origin');
-    else if (errores.presentations) setActiveTab('presentations');
-    else if (errores.variants) setActiveTab('variants');
+  const onInvalid = (errores: Record<string, any>) => {
+    const firstMsg = Object.values(errores)
+      .map((err) => err?.message)
+      .find((m) => typeof m === 'string' && m.length > 0);
+    setServerError(firstMsg || 'Revisa los campos obligatorios o inválidos marcados en el formulario.');
+    if (errores.sku || errores.description || errores.sunat_unit_code || errores.min_stock_alert) {
+      setActiveTab('general');
+    } else if (errores.barcode || errores.hs_code || errores.weight_kg || errores.volume_m3) {
+      setActiveTab('origin');
+    } else if (
+      errores.cost_price ||
+      errores.sale_price ||
+      errores.wholesale_price ||
+      errores.promo_price ||
+      errores.commission_rate ||
+      errores.min_price ||
+      errores.discount_rate ||
+      errores.detraction_code ||
+      errores.detraction_rate
+    ) {
+      setActiveTab('pricing');
+    } else if (errores.presentations) {
+      setActiveTab('presentations');
+    } else if (errores.variants) {
+      setActiveTab('variants');
+    } else if (errores.suppliers) {
+      setActiveTab('suppliers');
+    }
   };
 
   return (
@@ -338,7 +367,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setIsCatalogsModalOpen(true)}
+                onClick={() => {
+                  setCatalogDefaultTab('brands');
+                  setIsCatalogsModalOpen(true);
+                }}
                 className="h-7 text-xs gap-1 border-emerald-600/30 text-emerald-600 hover:bg-emerald-50"
               >
                 <Settings2 className="h-3.5 w-3.5" />
@@ -490,13 +522,24 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   <div>
                     <label className="font-medium text-muted-foreground text-[11px]">Unidad Medida (T.6) *</label>
                     <select
-                      {...register('sunat_unit_code')}
+                      value={watch('sunat_unit_code') || 'NIU'}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setValue('sunat_unit_code', val, { shouldValidate: true });
+                        setValue('presentations.0.sunat_unit_code', val);
+                      }}
                       className="w-full h-8 rounded-md border border-input bg-background px-2 text-xs mt-1 font-semibold"
                     >
+                      {sunatUnits.length === 0 && (
+                        <option value="NIU">NIU — UNIDAD (BIENES)</option>
+                      )}
                       {sunatUnits.map((u) => (
                         <option key={u.code} value={u.code}>{u.code} — {u.name}</option>
                       ))}
                     </select>
+                    {errors.sunat_unit_code && (
+                      <p className="text-destructive text-[11px] mt-0.5">{errors.sunat_unit_code.message}</p>
+                    )}
                   </div>
                   <div>
                     <label className="font-medium text-muted-foreground text-[11px]">Stock Mínimo Alerta</label>
@@ -504,9 +547,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       type="number"
                       min="0"
                       step="any"
-                      {...register('min_stock_alert', { valueAsNumber: true })}
+                      placeholder="0"
+                      onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                      {...register('min_stock_alert', { setValueAs: emptyToUndefinedNumber })}
                       className="mt-1 h-8 font-mono text-xs"
                     />
+                    {errors.min_stock_alert && (
+                      <p className="text-destructive text-[11px] mt-0.5">{errors.min_stock_alert.message}</p>
+                    )}
                   </div>
                   <div>
                     <label className="font-medium text-muted-foreground text-[11px]">Ubicación Almacén</label>
@@ -518,18 +566,6 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-2.5 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="font-medium text-foreground">Unidades de venta</p>
-                      <p className="text-[11px] text-muted-foreground">Unidad base: {watch('sunat_unit_code') || 'NIU'}. Agregue cajas, fardos o packs con su factor de conversión.</p>
-                    </div>
-                    <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => { appendPresentation({ presentation_name: 'Caja x 12', factor: 12, sunat_unit_code: watch('sunat_unit_code') || 'NIU', is_default: false }); setActiveTab('presentations'); }}>
-                      <Plus className="h-3.5 w-3.5 mr-1" /> Agregar unidad
-                    </Button>
-                  </div>
-                </div>
-
                 {/* Mantenedores: Marcas, Modelos, Categorías y Fabricantes */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-muted/30 p-2.5 rounded-lg border">
                   <div>
@@ -537,7 +573,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       <label className="font-medium text-foreground text-[11px]">Marca</label>
                       <button
                         type="button"
-                        onClick={() => setIsCatalogsModalOpen(true)}
+                        onClick={() => {
+                          setCatalogDefaultTab('brands');
+                          setIsCatalogsModalOpen(true);
+                        }}
                         className="text-[10px] text-emerald-600 hover:underline"
                       >
                         + Crear
@@ -558,7 +597,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       <label className="font-medium text-foreground text-[11px]">Categoría</label>
                       <button
                         type="button"
-                        onClick={() => setIsCatalogsModalOpen(true)}
+                        onClick={() => {
+                          setCatalogDefaultTab('categories');
+                          setIsCatalogsModalOpen(true);
+                        }}
                         className="text-[10px] text-emerald-600 hover:underline"
                       >
                         + Crear
@@ -579,7 +621,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       <label className="font-medium text-foreground text-[11px]">Modelo</label>
                       <button
                         type="button"
-                        onClick={() => setIsCatalogsModalOpen(true)}
+                        onClick={() => {
+                          setCatalogDefaultTab('models');
+                          setIsCatalogsModalOpen(true);
+                        }}
                         className="text-[10px] text-emerald-600 hover:underline"
                       >
                         + Crear
@@ -652,6 +697,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                           {...register('hs_code')}
                           className="mt-1 h-8 text-xs font-mono font-semibold"
                         />
+                        {errors.hs_code && <p className="text-destructive text-[11px] mt-0.5">{errors.hs_code.message}</p>}
                       </div>
                       <div>
                         <label className="font-medium text-foreground text-[11px]">País de Origen / Procedencia</label>
@@ -672,9 +718,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         <label className="font-medium text-foreground text-[11px]">Peso Neto Unitario (Kg)</label>
                         <Input
                           type="number"
+                          min="0"
                           step="0.0001"
                           placeholder="ej: 2.450"
-                          {...register('weight_kg', { valueAsNumber: true })}
+                          onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                          {...register('weight_kg', { setValueAs: emptyToUndefinedNumber })}
                           className="mt-1 h-8 text-xs font-mono"
                         />
                       </div>
@@ -682,9 +730,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         <label className="font-medium text-foreground text-[11px]">Volumen Unitario (m³ / CBM)</label>
                         <Input
                           type="number"
+                          min="0"
                           step="0.000001"
                           placeholder="ej: 0.0150"
-                          {...register('volume_m3', { valueAsNumber: true })}
+                          onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                          {...register('volume_m3', { setValueAs: emptyToUndefinedNumber })}
                           className="mt-1 h-8 text-xs font-mono"
                         />
                       </div>
@@ -744,9 +794,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       <label className="font-medium text-muted-foreground text-[11px]">Costo Neto Referencial (S/)</label>
                       <Input
                         type="number"
+                        min="0"
                         step="0.0001"
                         placeholder="0.00"
-                        {...register('cost_price', { valueAsNumber: true })}
+                        onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                        {...register('cost_price', { setValueAs: emptyToUndefinedNumber })}
                         className="mt-1 h-8 text-xs font-mono"
                       />
                     </div>
@@ -754,9 +806,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       <label className="font-medium text-foreground text-[11px]">Precio Venta Normal / Minorista (S/)</label>
                       <Input
                         type="number"
+                        min="0"
                         step="0.01"
                         placeholder="0.00"
-                        {...register('sale_price', { valueAsNumber: true })}
+                        onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                        {...register('sale_price', { setValueAs: emptyToUndefinedNumber })}
                         className="mt-1 h-8 text-xs font-mono font-bold text-emerald-600"
                       />
                     </div>
@@ -764,9 +818,11 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       <label className="font-medium text-foreground text-[11px]">Precio Mayorista (S/)</label>
                       <Input
                         type="number"
+                        min="0"
                         step="0.01"
                         placeholder="0.00"
-                        {...register('wholesale_price', { valueAsNumber: true })}
+                        onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                        {...register('wholesale_price', { setValueAs: emptyToUndefinedNumber })}
                         className="mt-1 h-8 text-xs font-mono font-bold"
                       />
                     </div>
@@ -774,19 +830,25 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       <label className="font-medium text-muted-foreground text-[11px]">Precio Promocional (S/)</label>
                       <Input
                         type="number"
+                        min="0"
                         step="0.01"
                         placeholder="0.00"
-                        {...register('promo_price', { valueAsNumber: true })}
+                        onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                        {...register('promo_price', { setValueAs: emptyToUndefinedNumber })}
                         className="mt-1 h-8 text-xs font-mono"
                       />
+                      {errors.promo_price && <p className="text-destructive text-[11px] mt-0.5">{errors.promo_price.message}</p>}
                     </div>
                     <div>
                       <label className="font-medium text-muted-foreground text-[11px]">Comisión Vendedor (%)</label>
                       <Input
                         type="number"
+                        min="0"
+                        max="100"
                         step="0.1"
                         placeholder="ej: 3.5"
-                        {...register('commission_rate', { valueAsNumber: true })}
+                        onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                        {...register('commission_rate', { setValueAs: emptyToUndefinedNumber })}
                         className="mt-1 h-8 text-xs font-mono"
                       />
                     </div>
@@ -794,11 +856,14 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                       <label className="font-medium text-muted-foreground text-[11px]">Precio Mínimo de Descuento (S/)</label>
                       <Input
                         type="number"
+                        min="0"
                         step="0.01"
                         placeholder="0.00"
-                        {...register('min_price', { valueAsNumber: true })}
+                        onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                        {...register('min_price', { setValueAs: emptyToUndefinedNumber })}
                         className="mt-1 h-8 text-xs font-mono"
                       />
+                      {errors.min_price && <p className="text-destructive text-[11px] mt-0.5">{errors.min_price.message}</p>}
                     </div>
                     <div>
                       <label className="font-semibold text-emerald-600 text-[11px]">% Descuento Comercial Venta</label>
@@ -808,7 +873,8 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         min="0"
                         max="100"
                         placeholder="ej: 5.00"
-                        {...register('discount_rate', { valueAsNumber: true })}
+                        onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                        {...register('discount_rate', { setValueAs: emptyToUndefinedNumber })}
                         className="mt-1 h-8 text-xs font-mono font-bold text-emerald-600"
                       />
                     </div>
@@ -867,11 +933,15 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                         <label className="font-medium text-muted-foreground text-[11px]">Tasa de Detracción SPOT (%)</label>
                         <Input
                           type="number"
+                          min="0"
+                          max="100"
                           step="0.01"
                           placeholder="0.00"
-                          {...register('detraction_rate', { valueAsNumber: true })}
+                          onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                          {...register('detraction_rate', { setValueAs: emptyToUndefinedNumber })}
                           className="mt-1 h-8 text-xs font-mono font-bold text-blue-600"
                         />
+                        {errors.detraction_rate && <p className="text-destructive text-[11px] mt-0.5">{errors.detraction_rate.message}</p>}
                       </div>
                     </div>
                   )}
@@ -1087,18 +1157,20 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                             <td className="p-2 text-right">
                               <Input
                                 type="number"
+                                min="0"
                                 step="0.01"
                                 placeholder="0.00"
-                                {...register(`variants.${idx}.additional_cost`, { valueAsNumber: true })}
+                                {...register(`variants.${idx}.additional_cost`, { setValueAs: emptyToUndefinedNumber })}
                                 className="h-7 text-xs text-right font-mono"
                               />
                             </td>
                             <td className="p-2 text-right">
                               <Input
                                 type="number"
+                                min="0"
                                 step="0.01"
                                 placeholder="Base"
-                                {...register(`variants.${idx}.price_override`, { valueAsNumber: true })}
+                                {...register(`variants.${idx}.price_override`, { setValueAs: emptyToUndefinedNumber })}
                                 className="h-7 text-xs text-right font-mono font-bold text-emerald-600"
                               />
                             </td>
@@ -1108,7 +1180,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                                 step="any"
                                 min="0"
                                 placeholder="0"
-                                {...register(`variants.${idx}.current_stock`, { valueAsNumber: true })}
+                                {...register(`variants.${idx}.current_stock`, { setValueAs: emptyToUndefinedNumber })}
                                 className="h-7 text-xs text-right font-mono font-semibold"
                               />
                             </td>
@@ -1219,9 +1291,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                           <td className="p-2 text-right">
                             <Input
                               type="number"
+                              min="0"
                               step="0.01"
                               placeholder="0.00"
-                              {...register(`presentations.${idx}.sale_price`, { valueAsNumber: true })}
+                              {...register(`presentations.${idx}.sale_price`, { setValueAs: emptyToUndefinedNumber })}
                               className="h-7 text-xs text-right font-mono"
                             />
                           </td>
@@ -1311,9 +1384,10 @@ export const ProductModal: React.FC<ProductModalProps> = ({
                           <td className="p-2 text-right">
                             <Input
                               type="number"
+                              min="0"
                               step="0.0001"
                               placeholder="0.00"
-                              {...register(`suppliers.${idx}.purchase_cost`, { valueAsNumber: true })}
+                              {...register(`suppliers.${idx}.purchase_cost`, { setValueAs: emptyToUndefinedNumber })}
                               className="h-7 text-xs text-right font-mono"
                             />
                           </td>
@@ -1388,6 +1462,7 @@ export const ProductModal: React.FC<ProductModalProps> = ({
       {/* MODAL MANTENEDOR DE CATÁLOGOS */}
       <CatalogsManagerModal
         isOpen={isCatalogsModalOpen}
+        defaultTab={catalogDefaultTab}
         onClose={() => {
           setIsCatalogsModalOpen(false);
           loadCatalogs();

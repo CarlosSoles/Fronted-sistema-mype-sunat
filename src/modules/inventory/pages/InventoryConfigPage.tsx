@@ -43,7 +43,7 @@ function extractCostingErrorMessage(error: unknown): string {
   };
   const status = err?.response?.status;
   if (status === 404) {
-    return "El backend de producción aún no tiene desplegado el endpoint de configuración de costeo (/api/v1/inventory/kardex/config). Debes desplegar la rama dev en el backend y aplicar las migraciones.";
+    return "La configuración de costeo no está disponible temporalmente. Verifica la conexión con el servidor o inténtalo nuevamente.";
   }
   if (status === 429) {
     return "El servidor respondió 429 (demasiadas peticiones temporales). Espera unos segundos y vuelve a intentar.";
@@ -193,7 +193,8 @@ export default function InventoryConfigPage() {
     simTotalStockPostEntry > 0
       ? (simInitialTotal + simEntryTotal) / simTotalStockPostEntry
       : 0;
-  const simExitCostPromedio = simExitQty * simAvgCostPostEntry;
+  const simActualExitQty = Math.min(simExitQty, simTotalStockPostEntry);
+  const simExitCostPromedio = simActualExitQty * simAvgCostPostEntry;
   const simFinalStockPromedio = Math.max(
     0,
     simTotalStockPostEntry - simExitQty,
@@ -1114,10 +1115,14 @@ export default function InventoryConfigPage() {
                   </label>
                   <Input
                     type="number"
+                    min={0}
+                    step="any"
                     value={simInitialStock}
-                    onChange={(e) =>
-                      setSimInitialStock(Math.max(0, Number(e.target.value)))
-                    }
+                    onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      setSimInitialStock(Number.isFinite(val) ? Math.max(0, val) : 0);
+                    }}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
@@ -1127,10 +1132,14 @@ export default function InventoryConfigPage() {
                   </label>
                   <Input
                     type="number"
+                    min={0}
+                    step="0.0001"
                     value={simInitialCost}
-                    onChange={(e) =>
-                      setSimInitialCost(Math.max(0, Number(e.target.value)))
-                    }
+                    onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      setSimInitialCost(Number.isFinite(val) ? Math.max(0, val) : 0);
+                    }}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
@@ -1140,10 +1149,14 @@ export default function InventoryConfigPage() {
                   </label>
                   <Input
                     type="number"
+                    min={0}
+                    step="any"
                     value={simEntryQty}
-                    onChange={(e) =>
-                      setSimEntryQty(Math.max(0, Number(e.target.value)))
-                    }
+                    onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      setSimEntryQty(Number.isFinite(val) ? Math.max(0, val) : 0);
+                    }}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
@@ -1153,10 +1166,14 @@ export default function InventoryConfigPage() {
                   </label>
                   <Input
                     type="number"
+                    min={0}
+                    step="0.0001"
                     value={simEntryCost}
-                    onChange={(e) =>
-                      setSimEntryCost(Math.max(0, Number(e.target.value)))
-                    }
+                    onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      setSimEntryCost(Number.isFinite(val) ? Math.max(0, val) : 0);
+                    }}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
@@ -1166,14 +1183,24 @@ export default function InventoryConfigPage() {
                   </label>
                   <Input
                     type="number"
+                    min={0}
+                    step="any"
                     value={simExitQty}
-                    onChange={(e) =>
-                      setSimExitQty(Math.max(0, Number(e.target.value)))
-                    }
+                    onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value);
+                      setSimExitQty(Number.isFinite(val) ? Math.max(0, val) : 0);
+                    }}
                     className="h-8 text-xs font-mono"
                   />
                 </div>
               </div>
+
+              {simExitQty > simTotalStockPostEntry && (
+                <div className="mb-4 rounded-md border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">
+                  La salida simulada ({simExitQty} u.) excede el stock disponible total ({simTotalStockPostEntry} u.). Solo se puede consumir hasta el stock disponible.
+                </div>
+              )}
 
               {/* Resultados Lado a Lado */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

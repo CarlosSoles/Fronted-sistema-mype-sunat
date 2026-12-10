@@ -3,6 +3,7 @@ import {
   type AddDocumentPayload,
   type AddEventPayload,
   type CreateShipmentPayload,
+  type UpdateShipmentPayload,
   type CustomsDocumentRecord,
   type CustomsEventRecord,
   type CustomsShipmentDetail,
@@ -67,6 +68,20 @@ export const customsShipmentsApi = {
   createShipment: async (payload: CreateShipmentPayload): Promise<CustomsShipmentSummary> => {
     const response = await apiClient.post<CustomsShipmentSummary>('/customs/shipments', payload);
     saveStoredCustomsShipment(response.data);
+    return response.data;
+  },
+
+  /**
+   * Actualiza los datos logísticos de travesía (B/L, ETD, ETA, Aduana o Agente) del expediente.
+   */
+  updateShipment: async (
+    shipmentId: string,
+    payload: UpdateShipmentPayload
+  ): Promise<CustomsShipmentDetail> => {
+    const response = await apiClient.patch<CustomsShipmentDetail>(
+      `/customs/shipments/${shipmentId}`,
+      payload
+    );
     return response.data;
   },
 

@@ -72,6 +72,8 @@ export interface KardexMovementRecord {
 
 export interface KardexResponse {
   mode: 'CONSOLIDATED' | 'WAREHOUSE';
+  truncated?: boolean;
+  isFilteredByOperationOrDocument?: boolean;
   filters: Record<string, string | null>;
   opening: { stock: number; unitCost: number; totalValue: number };
   totals: {

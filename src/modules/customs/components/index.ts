@@ -3,6 +3,7 @@ export * from './ComplianceTrafficLight';
 export * from './ShipmentKanban';
 export * from './ShipmentsDataTable';
 export * from './NewShipmentModal';
+export * from './EditShipmentLogisticsModal';
 export * from './SupplierSelector';
 export * from './CountrySelector';
 export * from './ShipmentHeaderCard';

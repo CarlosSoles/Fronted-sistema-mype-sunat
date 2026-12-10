@@ -17,6 +17,7 @@ import {
   BookOpen,
   ArrowRight,
   Handshake,
+  X,
 } from 'lucide-react';
 import {
   importOrdersApi,
@@ -24,6 +25,10 @@ import {
   type StageChecklistItem,
   type AddOrderDocumentPayload,
 } from '../services/importOrdersApi';
+import {
+  importQuotationsApi,
+  type ImportQuotationRecord,
+} from '../services/importQuotationsApi';
 import { NewImportOrderModal } from '../components/NewImportOrderModal';
 import { AddOrderDocumentModal } from '../components/AddOrderDocumentModal';
 import { OrderChecklistTab } from '../components/OrderChecklistTab';
@@ -57,18 +62,50 @@ export default function ImportOrdersPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState<ImportOrderRecord[]>([]);
+  const [pendingQuotations, setPendingQuotations] = useState<ImportQuotationRecord[]>([]);
+  const [selectedQuotationForOrder, setSelectedQuotationForOrder] = useState<ImportQuotationRecord | null>(null);
+  const [orderFeedback, setOrderFeedback] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
 
   useEffect(() => {
+    if (!orderFeedback) return;
+    const timer = window.setTimeout(() => setOrderFeedback(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [orderFeedback]);
+
+  useEffect(() => {
+    const qId = searchParams.get('quotationId');
+    if (qId) {
+      const fromList = pendingQuotations.find((q) => q.id === qId);
+      const loadAndOpen = async () => {
+        try {
+          const target = fromList ?? (await importQuotationsApi.getQuotationById(qId));
+          if (target && target.status === 'ADJUDICADA' && !target.order) {
+            setSelectedQuotationForOrder(target);
+            setIsNewModalOpen(true);
+          }
+        } catch {
+          // Si no se encuentra o ya tiene orden, ignorar silenciosamente
+        } finally {
+          const nextParams = new URLSearchParams(searchParams);
+          nextParams.delete('quotationId');
+          setSearchParams(nextParams, { replace: true });
+        }
+      };
+      void loadAndOpen();
+      return;
+    }
+
     if (searchParams.get('openNew') === 'true') {
+      setSelectedQuotationForOrder(null);
       setIsNewModalOpen(true);
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('openNew');
       setSearchParams(nextParams, { replace: true });
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, setSearchParams, pendingQuotations]);
 
   // Orden seleccionada para inspección 360°
   const [selectedOrder, setSelectedOrder] = useState<ImportOrderRecord | null>(null);
@@ -86,6 +123,7 @@ export default function ImportOrdersPage() {
   // Modal de adjuntar documento
   const [isAddDocOpen, setIsAddDocOpen] = useState(false);
   const [docModalStageIndex, setDocModalStageIndex] = useState<number | undefined>(undefined);
+  const [docModalLockStage, setDocModalLockStage] = useState<boolean>(false);
 
   // Modal de recepción en almacén
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false);
@@ -93,10 +131,25 @@ export default function ImportOrdersPage() {
   // Estado de generación de expediente
   const [isGeneratingShipment, setIsGeneratingShipment] = useState(false);
 
+  const loadPendingQuotations = async () => {
+    try {
+      const res = await importQuotationsApi.listQuotations({ status: 'ADJUDICADA' });
+      const pending = (res.items || []).filter(
+        (q) => !q.order && q.proformas?.some((p) => p.status === 'GANADORA' || p.id === q.awardedProformaId),
+      );
+      setPendingQuotations(pending);
+    } catch {
+      setPendingQuotations([]);
+    }
+  };
+
   const loadOrders = async () => {
     setIsLoading(true);
     try {
-      const data = await importOrdersApi.listOrders();
+      const [data] = await Promise.all([
+        importOrdersApi.listOrders(),
+        loadPendingQuotations(),
+      ]);
       const items = data.items || [];
       setOrders(items);
       if (selectedOrder) {
@@ -190,8 +243,9 @@ export default function ImportOrdersPage() {
     await loadOrders();
   };
 
-  const openAddDocModal = (stageIndex?: number) => {
+  const openAddDocModal = (stageIndex?: number, lockStage = false) => {
     setDocModalStageIndex(stageIndex);
+    setDocModalLockStage(lockStage);
     setIsAddDocOpen(true);
   };
 
@@ -215,7 +269,7 @@ export default function ImportOrdersPage() {
   return (
     <Page>
       <PageHeader
-        title="1. Pedidos al Exterior (Órdenes de Compra Internacionales)"
+        title="2. Pedidos al Exterior (Órdenes de Compra Internacionales)"
         description="Gestión comercial de proformas, cotizaciones y órdenes de compra con proveedores extranjeros (Incoterms 2020, multimoneda y costeo estimado)."
       >
         <div className="flex items-center gap-2">
@@ -240,11 +294,14 @@ export default function ImportOrdersPage() {
           </Button>
           <Button
             size="sm"
-            onClick={() => setIsNewModalOpen(true)}
+            onClick={() => {
+              setSelectedQuotationForOrder(pendingQuotations[0] ?? null);
+              setIsNewModalOpen(true);
+            }}
             className="gap-1.5 text-xs bg-primary hover:bg-primary/90 text-primary-foreground font-semibold shadow-sm"
           >
             <Plus className="h-3.5 w-3.5" />
-            + Registrar Pedido al Exterior
+            Registrar Pedido al Exterior
           </Button>
         </div>
       </PageHeader>
@@ -279,7 +336,7 @@ export default function ImportOrdersPage() {
             <span className="flex h-5 w-5 shrink-0 rounded-full bg-muted border items-center justify-center font-bold text-[10px]">3</span>
             <div>
               <p className="font-semibold text-foreground text-[11px]">Embarque y BL</p>
-              <p className="text-[10px] text-muted-foreground">Traspaso al Paso 2</p>
+              <p className="text-[10px] text-muted-foreground">Traspaso al Paso 3</p>
             </div>
           </div>
           <div className="p-2.5 rounded-lg border border-border bg-muted/20 flex items-center gap-2">
@@ -297,6 +354,90 @@ export default function ImportOrdersPage() {
           </span>
         </div>
       </Card>
+
+      {/* Banner de confirmación al registrar pedido */}
+      {orderFeedback && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 p-3 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-medium"
+        >
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{orderFeedback}</span>
+          </div>
+          <button
+            type="button"
+            aria-label="Cerrar notificación de pedido"
+            onClick={() => setOrderFeedback(null)}
+            className="p-0.5 rounded hover:bg-emerald-500/20"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Bandeja de Ofertas Aceptadas en Apartado 1 pendientes de formalizar Pedido */}
+      {pendingQuotations.length > 0 && (
+        <Card className="p-3.5 border-amber-500/40 bg-amber-500/5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                <Handshake className="h-4 w-4 text-amber-500" />
+                Ofertas Aceptadas en Cotizaciones · Pendientes de Registrar Pedido ({pendingQuotations.length})
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                Estas ofertas fueron aceptadas en el Apartado 1. Selecciónala para abrir el formulario de Pedido al Exterior ya autocompletado.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {pendingQuotations.map((q) => {
+              const winner =
+                q.proformas.find((p) => p.status === 'GANADORA' || p.id === q.awardedProformaId) ||
+                q.proformas[0];
+              if (!winner) return null;
+              return (
+                <div
+                  key={q.id}
+                  className="p-3 rounded-lg border bg-card flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <Badge variant="outline" className="font-mono text-[10px] border-amber-500/40 text-amber-600 dark:text-amber-400">
+                        {q.quotationNumber}
+                      </Badge>
+                      <span className="font-bold text-foreground truncate">{q.title}</span>
+                    </div>
+                    <p className="text-[11px] text-muted-foreground">
+                      Proveedor: <strong className="text-foreground">{winner.supplierName}</strong> ({winner.supplierCountry}) · Proforma:{' '}
+                      <strong className="font-mono text-foreground">{winner.proformaNumber}</strong>
+                    </p>
+                    <p className="text-[11px] font-mono text-primary font-semibold">
+                      {winner.incoterm} · FOB {winner.currencyCode} {winner.totalFob.toFixed(2)} · CIF Est. {winner.currencyCode} {winner.totalCif.toFixed(2)}
+                    </p>
+                    {q.awardReason && (
+                      <p className="text-[10px] text-muted-foreground italic truncate" title={q.awardReason}>
+                        Motivo: {q.awardReason}
+                      </p>
+                    )}
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedQuotationForOrder(q);
+                      setIsNewModalOpen(true);
+                    }}
+                    className="shrink-0 gap-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    Registrar Pedido <ArrowRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* Grid Principal: Listado a la Izquierda y Panel 360° a la Derecha */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -348,8 +489,16 @@ export default function ImportOrdersPage() {
                         <FileText className="h-3.5 w-3.5" />
                         {ord.orderNumber}
                       </span>
-                      <Badge className="bg-emerald-500/10 text-emerald-600 border-emerald-500/30 text-[10px]">
-                        {ord.status}
+                      <Badge
+                        className={`text-[10px] ${
+                          ord.status === 'PENDIENTE_COMPRA'
+                            ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/35'
+                            : ord.status === 'CANCELADA'
+                              ? 'bg-destructive/15 text-destructive border-destructive/35'
+                              : 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
+                        }`}
+                      >
+                        {ord.status === 'PENDIENTE_COMPRA' ? 'Por Comprar' : ord.status}
                       </Badge>
                     </div>
 
@@ -373,19 +522,21 @@ export default function ImportOrdersPage() {
                         {ord.currentStageIndex + 1}. {ord.currentStage}
                       </span>
 
-                      {ord.currentStageIndex < STAGES.length - 1 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setSelectedOrderForAdvance(ord);
-                          }}
-                          className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-0.5"
-                        >
-                          Avanzar
-                          <ChevronRight className="h-3 w-3" />
-                        </button>
-                      )}
+                      {ord.status !== 'PENDIENTE_COMPRA' &&
+                        ord.status !== 'CANCELADA' &&
+                        ord.currentStageIndex < STAGES.length - 1 && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedOrderForAdvance(ord);
+                            }}
+                            className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-0.5"
+                          >
+                            Avanzar
+                            <ChevronRight className="h-3 w-3" />
+                          </button>
+                        )}
                     </div>
                   </Card>
                 );
@@ -419,16 +570,18 @@ export default function ImportOrdersPage() {
                   </div>
 
                   <div className="flex items-center gap-1.5 self-end sm:self-auto">
-                    {selectedOrder.currentStageIndex < STAGES.length - 1 && (
-                      <Button
-                        size="sm"
-                        onClick={() => setSelectedOrderForAdvance(selectedOrder)}
-                        className="text-xs gap-1 h-8 bg-primary"
-                      >
-                        Avanzar Etapa
-                        <ChevronRight className="h-3.5 w-3.5" />
-                      </Button>
-                    )}
+                    {selectedOrder.status !== 'PENDIENTE_COMPRA' &&
+                      selectedOrder.status !== 'CANCELADA' &&
+                      selectedOrder.currentStageIndex < STAGES.length - 1 && (
+                        <Button
+                          size="sm"
+                          onClick={() => setSelectedOrderForAdvance(selectedOrder)}
+                          className="text-xs gap-1 h-8 bg-primary"
+                        >
+                          Avanzar Etapa
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
                   </div>
                 </div>
 
@@ -460,9 +613,33 @@ export default function ImportOrdersPage() {
                   </div>
                 </div>
 
-                {/* Barra de Acciones Guiadas del Flujo Oficial (4 Pasos) */}
+                {/* Barra de Acciones Guiadas del Flujo Oficial (5 Pasos) */}
                 <div className="p-2.5 rounded-md bg-muted/20 border flex items-center justify-between gap-2 flex-wrap text-xs">
-                  {selectedOrder.shipment ? (
+                  {selectedOrder.status === 'PENDIENTE_COMPRA' ? (
+                    <>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Badge className="bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/35 text-[10px]">
+                          Pendiente en Compras
+                        </Badge>
+                        <span className="text-xs text-foreground/85">
+                          Pedido enviado al <strong>Módulo de Compras</strong> para revisión y pago al exterior. La trazabilidad aduanera se desbloqueará al confirmarse la compra.
+                        </span>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate('/purchases')}
+                        className="text-xs h-7 gap-1 font-semibold border-amber-500/50 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10"
+                      >
+                        Ir al Módulo de Compras
+                        <ArrowRight className="h-3 w-3" />
+                      </Button>
+                    </>
+                  ) : selectedOrder.status === 'CANCELADA' ? (
+                    <div className="flex items-center gap-2 text-destructive text-xs font-medium">
+                      Este pedido al exterior fue anulado y no puede continuar a trazabilidad aduanera.
+                    </div>
+                  ) : selectedOrder.shipment ? (
                     <>
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-[11px] font-semibold text-muted-foreground">
@@ -482,18 +659,18 @@ export default function ImportOrdersPage() {
                         className="text-xs h-7 gap-1 font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
                       >
                         <Ship className="h-3 w-3" />
-                        Continuar a Tránsito y Arribo (Paso 2)
+                        Continuar a Tránsito y Arribo (Paso 3)
                         <ArrowRight className="h-3 w-3" />
                       </Button>
                     </>
                   ) : (
                     <>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[11px] font-semibold text-muted-foreground">
-                          Paso 1 Completado:
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                          Compra Confirmada{selectedOrder.purchaseDocNumber ? ` (${selectedOrder.purchaseDocNumber})` : ''}:
                         </span>
                         <span className="text-xs text-foreground/80">
-                          Orden aprobada. Genere el expediente logístico para continuar al embarque.
+                          Orden aprobada en Compras. Genere el expediente logístico para continuar al embarque.
                         </span>
                       </div>
 
@@ -504,7 +681,7 @@ export default function ImportOrdersPage() {
                         className="text-xs h-7 gap-1 font-semibold bg-primary hover:bg-primary/90 text-primary-foreground shadow-xs"
                       >
                         <Ship className="h-3 w-3" />
-                        {isGeneratingShipment ? 'Generando...' : 'Generar Expediente de Tránsito (Paso 2)'}
+                        {isGeneratingShipment ? 'Generando...' : 'Generar Expediente de Tránsito (Paso 3)'}
                         <ArrowRight className="h-3 w-3" />
                       </Button>
                     </>
@@ -625,7 +802,7 @@ export default function ImportOrdersPage() {
                         <span className="font-mono font-bold text-emerald-600">Cta 20111</span>
                       </div>
                       <p className="text-[11px] text-muted-foreground">
-                        Al completar el recojo y liquidación Landed Cost en el Paso 4, se traslada el costo total al Kardex oficial con Operación 18.
+                        Al completar el recojo y liquidación Landed Cost en el Paso 5, se traslada el costo total al Kardex oficial con Operación 18.
                       </p>
                       <div className="text-[11px] bg-background p-2 rounded border font-mono">
                         DEBE: 20111 Mercaderías manufacturadas (Kardex PLE 13.1)
@@ -736,8 +913,20 @@ export default function ImportOrdersPage() {
       {/* Modal Nueva Orden */}
       <NewImportOrderModal
         isOpen={isNewModalOpen}
-        onClose={() => setIsNewModalOpen(false)}
-        onSuccess={loadOrders}
+        onClose={() => {
+          setIsNewModalOpen(false);
+          setSelectedQuotationForOrder(null);
+        }}
+        initialQuotation={selectedQuotationForOrder}
+        pendingQuotations={pendingQuotations}
+        onSuccess={(createdOrder) => {
+          setOrderFeedback(
+            createdOrder
+              ? `Pedido al Exterior ${createdOrder.orderNumber} registrado y enviado al Módulo de Compras (${createdOrder.supplierName}).`
+              : 'Pedido al Exterior registrado y enviado al Módulo de Compras.',
+          );
+          void loadOrders();
+        }}
       />
 
       {/* Modal Avanzar de Etapa */}
@@ -828,6 +1017,7 @@ export default function ImportOrdersPage() {
           }}
           onSubmit={handleAddDocument}
           defaultStageIndex={docModalStageIndex}
+          lockStage={docModalLockStage}
         />
       )}
 

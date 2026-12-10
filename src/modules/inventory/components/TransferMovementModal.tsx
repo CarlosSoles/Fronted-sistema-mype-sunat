@@ -55,12 +55,15 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
   const [balances, setBalances] = useState<InventoryBalance[]>([]);
 
   useEffect(() => {
+    if (isOpen && !responsible && user?.fullName) {
+      setResponsible(`${user.fullName} (${user.role || 'OPERADOR'})`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, user?.fullName, user?.role]);
+
+  useEffect(() => {
     if (isOpen) {
       setServerError(null);
-      // Set default responsible from authenticated user if not set
-      if (!responsible && user?.fullName) {
-        setResponsible(`${user.fullName} (${user.role || 'OPERADOR'})`);
-      }
 
       inventoryLedgerApi.getWarehouses()
         .then((data) => {
@@ -81,9 +84,21 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
         });
 
       inventoryApi.getAuthorizedResponsibles()
-        .then((res) => {
-          const list = Array.isArray(res) ? res : (res as any)?.responsibles || [];
-          setResponsibles(list);
+        .then((res: any) => {
+          if (Array.isArray(res)) {
+            setResponsibles(res);
+          } else if (res && typeof res === 'object') {
+            const names = [
+              ...(Array.isArray(res.users) ? res.users.map((u: any) => u.fullName || u.name) : []),
+              ...(Array.isArray(res.transporters)
+                ? res.transporters.map((t: any) => t.name || t.legal_name)
+                : []),
+              ...(Array.isArray(res.responsibles) ? res.responsibles : []),
+            ].filter((v: any): v is string => typeof v === 'string' && v.trim().length > 0);
+            setResponsibles(Array.from(new Set(names)));
+          } else {
+            setResponsibles([]);
+          }
         })
         .catch(() => setResponsibles([]));
 
@@ -91,7 +106,7 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
         .then((res) => setBalances(res.balances || []))
         .catch(() => setBalances([]));
     }
-  }, [isOpen, user]);
+  }, [isOpen]);
 
   const handleAddItem = () => {
     setItems((prev) => [...prev, { sku: '', quantity: 1 }]);
@@ -106,8 +121,13 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
   };
 
   const getAvailableStock = (sku: string): number => {
-    const b = balances.find((bal) => bal.sku.toLowerCase() === sku.trim().toLowerCase());
-    return b ? b.currentStock : 0;
+    const cleanSku = sku.trim().toLowerCase();
+    const b = balances.find(
+      (bal) =>
+        bal.sku.toLowerCase() === cleanSku &&
+        (bal.warehouseCode || 'ALM-01') === fromWarehouse
+    );
+    return b ? Number(b.currentStock || 0) : 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -137,11 +157,13 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
       return;
     }
 
-    // Check stock if available
+    // Validar disponibilidad real en el almacén de origen (incluye stock === 0)
     for (const it of validItems) {
       const stock = getAvailableStock(it.sku);
-      if (stock > 0 && it.quantity > stock) {
-        setServerError(`Stock insuficiente para ${it.sku.toUpperCase()}: Disponible en libros: ${stock}, Solicitado: ${it.quantity}.`);
+      if (it.quantity > stock) {
+        setServerError(
+          `Stock insuficiente para ${it.sku.toUpperCase()} en ${fromWarehouse}: Disponible en libros: ${stock}, Solicitado: ${it.quantity}.`
+        );
         return;
       }
     }
@@ -193,7 +215,7 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 text-xs">
           {/* Ruta: Origen -> Destino */}
           <div className="p-3 rounded-lg border bg-muted/30 grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -303,7 +325,11 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
             <div className="border rounded-md divide-y max-h-56 overflow-y-auto bg-card">
               {items.map((item, index) => {
                 const stock = getAvailableStock(item.sku);
-                const prod = balances.find((b) => b.sku.toLowerCase() === item.sku.trim().toLowerCase());
+                const prod = balances.find(
+                  (b) =>
+                    b.sku.toLowerCase() === item.sku.trim().toLowerCase() &&
+                    (b.warehouseCode || 'ALM-01') === fromWarehouse
+                );
                 return (
                   <div key={index} className="p-2.5 flex items-center gap-3 bg-card hover:bg-muted/20">
                     <div className="flex-1">
@@ -317,7 +343,7 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
                       />
                       {prod && (
                         <p className="text-[10px] text-muted-foreground truncate mt-0.5">
-                          {prod.description} · Stock disp.: <strong className="text-foreground">{stock} {prod.sunatUnitCode || 'NIU'}</strong>
+                          {prod.description} · Stock en {fromWarehouse}: <strong className={stock <= 0 ? 'text-destructive' : 'text-foreground'}>{stock} {prod.sunatUnitCode || 'NIU'}</strong>
                         </p>
                       )}
                     </div>
@@ -329,7 +355,11 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
                         step="any"
                         placeholder="Cantidad"
                         value={item.quantity || ''}
-                        onChange={(e) => handleItemChange(index, { quantity: parseFloat(e.target.value) || 0 })}
+                        onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                        onChange={(e) => {
+                          const parsed = parseFloat(e.target.value);
+                          handleItemChange(index, { quantity: Number.isFinite(parsed) && parsed > 0 ? parsed : 0 });
+                        }}
                         className="h-8 text-xs font-bold text-right"
                         required
                       />
@@ -353,11 +383,13 @@ export const TransferMovementModal: React.FC<TransferMovementModalProps> = ({
             </div>
 
             <datalist id="transfer-sku-list">
-              {balances.map((b) => (
-                <option key={b.sku} value={b.sku}>
-                  {b.sku} — {b.description} (Stock: {b.currentStock} {b.sunatUnitCode || 'NIU'})
-                </option>
-              ))}
+              {balances
+                .filter((b) => (b.warehouseCode || 'ALM-01') === fromWarehouse)
+                .map((b) => (
+                  <option key={`${b.warehouseCode}-${b.sku}`} value={b.sku}>
+                    {b.sku} — {b.description} (Stock {fromWarehouse}: {b.currentStock} {b.sunatUnitCode || 'NIU'})
+                  </option>
+                ))}
             </datalist>
           </div>
 

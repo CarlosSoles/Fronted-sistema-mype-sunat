@@ -62,7 +62,7 @@ export default function ShipmentsListPage() {
       <CustomsSubNav />
 
       <PageHeader
-        title="2. Tránsito y Arribo Internacional"
+        title="3. Tránsito y Arribo Internacional"
         description="Seguimiento de travesía marítima/aérea, control de documentos de transporte (BL / Guía Aérea), navieras y confirmación de arribo al Callao."
       >
         <div className="flex items-center gap-2">

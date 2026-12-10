@@ -310,7 +310,12 @@ export default function InventoryStocksPage() {
           <CardContent className="pt-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-muted-foreground font-medium uppercase">Total Ítems en Catálogo</p>
-              <p className="text-2xl font-bold mt-1">{balances.length}</p>
+              <p className="text-2xl font-bold mt-1">{new Set(balances.map((b) => b.sku)).size}</p>
+              {balances.length > new Set(balances.map((b) => b.sku)).size && (
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  en {balances.length} saldos por almacén
+                </p>
+              )}
             </div>
             <div className="p-3 bg-secondary rounded-full"><Boxes className="h-6 w-6 text-foreground" /></div>
           </CardContent>

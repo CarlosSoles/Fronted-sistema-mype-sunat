@@ -1,7 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { Page, PageHeader, Button, Alert, AlertTitle, AlertDescription } from '@/components/ui';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Page,
+  PageHeader,
+  Button,
+  Alert,
+  AlertTitle,
+  AlertDescription,
+  Badge,
+} from '@/components/ui';
 import {
   LocalExpensesTable,
   AddLocalExpenseModal,
@@ -12,21 +20,39 @@ import {
 import { useLandedCost } from '../hooks/useLandedCost';
 import { customsDeclarationsApi } from '../services/customsDeclarationsApi';
 import { landedCostApi } from '../services/landedCostApi';
+import { goodsReceiptApi } from '../services/goodsReceiptApi';
+import { inventoryLedgerApi } from '@/modules/inventory/services/inventoryLedgerApi';
 import { useRolePermissions } from '@/hooks/useRolePermissions';
-import { Calculator, ArrowLeft, Layers, CheckCircle2, ClipboardCheck, DollarSign, Ship, AlertCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Layers,
+  CheckCircle2,
+  ClipboardCheck,
+  DollarSign,
+  Ship,
+  AlertCircle,
+  Lock,
+} from 'lucide-react';
 
 export default function LandedCostSheetPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { isReadOnly } = useRolePermissions();
+  const queryClient = useQueryClient();
+  useRolePermissions();
 
   const eligibleShipmentsQuery = useQuery({
     queryKey: ['customs', 'landed-cost', 'eligible-shipments'],
     queryFn: landedCostApi.getEligibleShipments,
   });
 
-  const [customSelectedId, setCustomSelectedId] = useState<string | null>(null);
+  const warehousesQuery = useQuery({
+    queryKey: ['inventory', 'warehouses-for-receipt'],
+    queryFn: inventoryLedgerApi.getWarehouses,
+    staleTime: 1000 * 60 * 5,
+  });
 
+  const [customSelectedId, setCustomSelectedId] = useState<string | null>(null);
   const defaultFirstShipmentId = eligibleShipmentsQuery.data?.[0]?.id || '';
   const shipmentId = id || customSelectedId || defaultFirstShipmentId;
 
@@ -41,13 +67,15 @@ export default function LandedCostSheetPage() {
   });
 
   const selectedShipment = eligibleShipmentsQuery.data?.find(
-    (s) => s.id === shipmentId || s.shipment_number === shipmentId,
+    (s) => s.id === shipmentId || s.shipment_number === shipmentId
   );
 
   const declarationId =
     selectedShipment?.declarations?.[0]?.id ||
     declarationsQuery.data?.find(
-      (d) => d.shipment_id === shipmentId || (selectedShipment && d.shipment_id === selectedShipment.id),
+      (d) =>
+        d.shipment_id === shipmentId ||
+        (selectedShipment && d.shipment_id === selectedShipment.id)
     )?.id;
 
   const singleDecQuery = useQuery({
@@ -56,37 +84,86 @@ export default function LandedCostSheetPage() {
     enabled: Boolean(declarationId),
   });
 
+  const receiptsQuery = useQuery({
+    queryKey: ['customs-goods-receipts', declarationId],
+    queryFn: () => goodsReceiptApi.listReceipts({ declarationId: declarationId! }),
+    enabled: Boolean(declarationId),
+  });
+
+  const existingReceipt = receiptsQuery.data?.[0] || null;
+  const hasSignedReceipt = Boolean(existingReceipt);
+
   const activeDec =
     singleDecQuery.data ||
     declarationsQuery.data?.find(
-      (d) => d.shipment_id === shipmentId || (selectedShipment && d.shipment_id === selectedShipment.id),
+      (d) =>
+        d.shipment_id === shipmentId ||
+        (selectedShipment && d.shipment_id === selectedShipment.id)
     );
 
-  const receiptItems = activeDec?.series && activeDec.series.length > 0
-    ? activeDec.series.map((s) => ({
-        seriesOrder: s.series_order,
-        productCode: s.product_code,
-        description: s.commercial_description,
-        destinationType: (s.destination_type as 'MERCADERIA' | 'ACTIVO_FIJO') || 'MERCADERIA',
-        declaredQty: s.physical_quantity,
-        receivedQty: s.physical_quantity,
-        conformingQty: s.physical_quantity,
-        damagedQty: 0,
-        discrepancyReason: '',
-      }))
-    : undefined;
+  const autoCalcTriggeredRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    autoCalcTriggeredRef.current = null;
+    setErrorBanner(null);
+    setSuccessBanner(null);
+    setActiveTab('RECEIPT');
+  }, [shipmentId]);
+
+  const receiptItems =
+    activeDec?.series && activeDec.series.length > 0
+      ? activeDec.series.map((s) => ({
+          seriesOrder: s.series_order,
+          productCode: s.product_code,
+          description: s.commercial_description,
+          unitCode: s.physical_unit || 'NIU',
+          destinationType: (s.destination_type as 'MERCADERIA' | 'ACTIVO_FIJO') || 'MERCADERIA',
+          declaredQty: s.physical_quantity,
+          receivedQty: s.physical_quantity,
+          conformingQty: s.physical_quantity,
+          damagedQty: 0,
+          discrepancyReason: '',
+        }))
+      : undefined;
+
+  const conformingQtyBySku: Record<string, number> = {};
+  if (existingReceipt?.items) {
+    for (const ri of existingReceipt.items) {
+      conformingQtyBySku[ri.productCode] = Math.max(
+        0,
+        Number(ri.receivedQuantity ?? 0) - Number(ri.damagedQuantity ?? 0)
+      );
+    }
+  }
 
   const {
     expenses,
     sheet,
     addExpense,
     calculateLandedCost,
-    isCalculating,
     approveLandedCost,
     isApproving,
   } = useLandedCost(shipmentId);
 
-  const totalExpensePen = expenses.reduce((acc, e) => acc + (e.net_amount_pen || 0), 0);
+  const totalExpensePen = expenses.reduce(
+    (acc, e) => acc + (Number(e.net_amount_pen) || 0),
+    0
+  );
+
+  useEffect(() => {
+    if (
+      activeTab === 'COSTING' &&
+      hasSignedReceipt &&
+      !sheet &&
+      shipmentId &&
+      activeDec?.series &&
+      activeDec.series.length > 0 &&
+      autoCalcTriggeredRef.current !== shipmentId
+    ) {
+      autoCalcTriggeredRef.current = shipmentId;
+      void calculateLandedCost().catch(() => {});
+    }
+  }, [activeTab, hasSignedReceipt, sheet, shipmentId, activeDec, calculateLandedCost]);
 
   const handleApproveCost = async () => {
     setErrorBanner(null);
@@ -97,22 +174,30 @@ export default function LandedCostSheetPage() {
       }
       const res = await approveLandedCost();
       setSuccessBanner(
-        res?.message || 'Hoja de costos aprobada exitosamente y transmitida al módulo de Inventario.',
+        res?.message ||
+          'Hoja de costos aprobada e ingreso valorizado registrado en el Kardex de Inventario.'
       );
     } catch (err: any) {
       setErrorBanner(
         err?.response?.data?.message ||
           err?.message ||
-          'No se pudo aprobar la hoja de costos ni transmitir al inventario. Verifica que el expediente tenga una DAM con ítems y hoja calculada.',
+          'No se pudo aprobar la hoja de costos ni transmitir al inventario.'
       );
     }
   };
 
+  const isSheetApproved = Boolean(
+    sheet?.approved_by_accountant && sheet?.status === 'DEFINITIVO'
+  );
+
+  const totalUnits =
+    activeDec?.series?.reduce((acc, s) => acc + (Number(s.physical_quantity) || 0), 0) || 0;
+
   return (
     <Page>
       <PageHeader
-        title="4. Recojo y Almacén (Hoja de Costos Landed Cost NIC 2 y Kardex)"
-        description="Inspección física en rampa de almacén, control de mermas/averías, prorrateo de costos nacionalizados (NIC 2) e ingreso valorizado al inventario permanente."
+        title="5. Recojo y Almacén (Recepción Física, Landed Cost NIC 2 y Kardex)"
+        description="Flujo en 2 pasos: 1) Firma el Acta de Recepción Física en Almacén y 2) Prorratea gastos locales y aprueba el ingreso valorizado al Kardex."
       >
         <div className="flex gap-2">
           <Button
@@ -122,21 +207,8 @@ export default function LandedCostSheetPage() {
             className="text-xs gap-1.5 h-8"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Volver a Paso 3
+            Volver a Paso 4
           </Button>
-
-          {activeTab === 'COSTING' && !isReadOnly && (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => calculateLandedCost()}
-              disabled={isCalculating}
-              className="text-xs gap-1.5 h-8"
-            >
-              <Calculator className={`h-3.5 w-3.5 ${isCalculating ? 'animate-spin' : ''}`} />
-              Recalcular Factores NIC 2
-            </Button>
-          )}
 
           <Button
             size="sm"
@@ -152,41 +224,55 @@ export default function LandedCostSheetPage() {
       </PageHeader>
 
       <div className="space-y-4">
-        {/* Selector de Expediente de Importación / Embarque (Obs 11) */}
+        {/* Selector de Expediente con Levante */}
         <div className="bg-muted/40 p-3.5 rounded-xl border space-y-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <label className="font-bold text-foreground text-xs flex items-center gap-1.5">
                 <Ship className="h-4 w-4 text-primary" />
-                Expediente de Importación Seleccionado para Liquidación y Almacén:
+                Expediente de Importación (con Levante Autorizado):
               </label>
               <p className="text-[11px] text-muted-foreground">
-                Seleccione el embarque que ya cuenta con levante aduanero para procesar el ingreso físico y hoja de costos.
+                Solo se listan expedientes con DAM pagada y Levante concedido listos para recojo y costeo.
               </p>
             </div>
-            <div className="w-full sm:w-80">
-              <select
-                value={shipmentId}
-                onChange={(e) => setCustomSelectedId(e.target.value)}
-                className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background font-semibold"
-              >
-                {(eligibleShipmentsQuery.data ?? []).length === 0 ? (
-                  <option value={shipmentId}>{shipmentId} (Expediente Activo)</option>
-                ) : (
-                  eligibleShipmentsQuery.data!.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.shipment_number} · {s.supplier?.business_name || 'Proveedor'} ({s.status})
-                    </option>
-                  ))
-                )}
-              </select>
+            <div className="w-full sm:w-96">
+              {eligibleShipmentsQuery.data && eligibleShipmentsQuery.data.length === 0 && !id ? (
+                <div className="text-xs text-amber-500 font-medium">
+                  No hay expedientes con Levante (CON_LEVANTE) pendientes.
+                </div>
+              ) : (
+                <select
+                  value={shipmentId}
+                  onChange={(e) => setCustomSelectedId(e.target.value)}
+                  aria-label="Expediente de Importación"
+                  className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background font-semibold"
+                >
+                  {(eligibleShipmentsQuery.data ?? []).length === 0 ? (
+                    <option value={shipmentId}>{shipmentId} (Expediente Activo)</option>
+                  ) : (
+                    eligibleShipmentsQuery.data!.map((s) => {
+                      const supplierDisplay =
+                        s.supplier?.business_name ||
+                        s.orders?.[0]?.supplier_name ||
+                        'Sin proveedor';
+                      return (
+                        <option key={s.id} value={s.id}>
+                          {s.shipment_number} · {supplierDisplay} ({s.status})
+                        </option>
+                      );
+                    })
+                  )}
+                </select>
+              )}
             </div>
           </div>
         </div>
+
         {errorBanner && (
           <Alert variant="destructive" className="text-xs">
             <AlertCircle className="h-4 w-4" />
-            <AlertTitle className="font-bold">Error al transmitir a Inventario</AlertTitle>
+            <AlertTitle className="font-bold">Error al procesar operación</AlertTitle>
             <AlertDescription className="mt-0.5">{errorBanner}</AlertDescription>
           </Alert>
         )}
@@ -197,14 +283,24 @@ export default function LandedCostSheetPage() {
             <AlertTitle className="font-bold text-emerald-700 dark:text-emerald-300">
               ¡Operación Confirmada!
             </AlertTitle>
-            <AlertDescription className="text-muted-foreground mt-0.5">
-              {successBanner} Puedes auditar las entradas valorizadas en el libro PLE 13.1 de Inventario.
+            <AlertDescription className="text-muted-foreground mt-1 flex flex-wrap items-center justify-between gap-2">
+              <span>{successBanner}</span>
+              {isSheetApproved && (
+                <Button
+                  size="sm"
+                  onClick={() => navigate('/kardex/general')}
+                  className="h-7 text-xs gap-1"
+                >
+                  Ver Ingreso en Kardex (PLE 13.1)
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              )}
             </AlertDescription>
           </Alert>
         )}
 
-        {/* Selector de Pestañas de Trabajo */}
-        <div className="flex border-b border-border gap-2 text-xs font-semibold">
+        {/* Selector Secuencial Paso 5.1 -> Paso 5.2 */}
+        <div className="flex flex-wrap items-center border-b border-border pb-2 gap-2 text-xs font-semibold">
           <Button
             size="sm"
             variant={activeTab === 'RECEIPT' ? 'default' : 'ghost'}
@@ -212,8 +308,15 @@ export default function LandedCostSheetPage() {
             className="h-8 gap-1.5 text-xs"
           >
             <ClipboardCheck className="h-3.5 w-3.5" />
-            1. Acta de Recepción en Rampa (Control Físico y Mermas)
+            1. Acta de Recepción en Rampa
+            {hasSignedReceipt ? (
+              <Badge className="bg-emerald-600 text-white text-[10px] ml-1">Firmada</Badge>
+            ) : (
+              <Badge variant="outline" className="text-[10px] ml-1">Pendiente</Badge>
+            )}
           </Button>
+
+          <ArrowRight className="h-3.5 w-3.5 text-muted-foreground hidden sm:inline" />
 
           <Button
             size="sm"
@@ -221,8 +324,15 @@ export default function LandedCostSheetPage() {
             onClick={() => setActiveTab('COSTING')}
             className="h-8 gap-1.5 text-xs"
           >
-            <DollarSign className="h-3.5 w-3.5" />
+            {hasSignedReceipt ? (
+              <DollarSign className="h-3.5 w-3.5" />
+            ) : (
+              <Lock className="h-3.5 w-3.5 text-amber-500" />
+            )}
             2. Hoja de Costeo Landed Cost (NIC 2 e Ingreso a Kardex)
+            {isSheetApproved && (
+              <Badge className="bg-emerald-600 text-white text-[10px] ml-1">Aprobado</Badge>
+            )}
           </Button>
         </div>
 
@@ -230,38 +340,60 @@ export default function LandedCostSheetPage() {
         {activeTab === 'RECEIPT' && (
           <GoodsReceiptTabContent
             shipmentId={shipmentId}
-            declarationId={activeDec?.id || ''}
+            shipmentNumber={selectedShipment?.shipment_number || activeDec?.shipment_number}
+            declarationId={declarationId || activeDec?.id || ''}
+            duaNumber={activeDec?.dua_number || selectedShipment?.declarations?.[0]?.dua_number}
+            warehouses={warehousesQuery.data || []}
+            existingReceipt={existingReceipt}
             initialItems={receiptItems}
             onReceiptConfirmed={() => {
               setErrorBanner(null);
-              setSuccessBanner('Acta de recepción física en rampa confirmada conforme. La mercancía está lista para costeo.');
+              setSuccessBanner(
+                'Acta de recepción física confirmada y Etapas 11–12 sincronizadas. Continúa al Paso 5.2 para aprobar el costeo e ingresar a Kardex.'
+              );
+              void queryClient.invalidateQueries({
+                queryKey: ['customs-goods-receipts', declarationId],
+              });
+              void queryClient.invalidateQueries({
+                queryKey: ['customs', 'landed-cost', 'eligible-shipments'],
+              });
+              void queryClient.invalidateQueries({ queryKey: ['customs', 'orders'] });
             }}
+            onGoToCosting={() => setActiveTab('COSTING')}
           />
         )}
 
         {/* Sub-Pestaña B: Hoja de Costos Landed Cost */}
         {activeTab === 'COSTING' && (
           <div className="space-y-4">
-            {/* Sección 1: Facturas Locales de Desaduanaje */}
             <LocalExpensesTable
               expenses={expenses}
               onOpenAddModal={() => setIsAddExpenseOpen(true)}
             />
 
-            {/* Sección 2: Simulador Reactivo de Prorrateo NIC 2 */}
-            <ProrationSimulator
-              totalExpensePen={totalExpensePen}
-              totalWeightKg={activeDec?.series?.reduce((acc, s) => acc + (s.gross_weight_kg || 0), 0) || 0}
-              totalFobUsd={activeDec?.fob_total_usd || 0}
-            />
+            {expenses.length > 0 && (
+              <ProrationSimulator
+                expenses={expenses}
+                totalExpensePen={totalExpensePen}
+                totalWeightKg={
+                  activeDec?.series?.reduce((acc, s) => acc + (s.gross_weight_kg || 0), 0) || 0
+                }
+                totalFobUsd={activeDec?.fob_total_usd || 0}
+                totalUnits={totalUnits}
+              />
+            )}
 
-            {/* Sección 3: Matriz Comparativa y Aprobación de Costos */}
             <LandedCostComparisonTable
               sheet={sheet}
               activeDeclaration={activeDec}
               totalLocalExpensesPen={totalExpensePen}
               fallbackDescription={activeDec?.series?.[0]?.commercial_description}
+              hasSignedReceipt={hasSignedReceipt}
+              conformingQtyBySku={conformingQtyBySku}
+              targetWarehouseCode={existingReceipt?.warehouseCode}
               onApproveLandedCost={handleApproveCost}
+              onGoToReceipt={() => setActiveTab('RECEIPT')}
+              onGoToKardex={() => navigate('/kardex/general')}
               isApplying={isApproving}
             />
           </div>
@@ -272,6 +404,7 @@ export default function LandedCostSheetPage() {
         shipmentId={shipmentId}
         isOpen={isAddExpenseOpen}
         onClose={() => setIsAddExpenseOpen(false)}
+        existingExpenses={expenses}
         onSubmit={async (payload) => {
           await addExpense(payload);
           setIsAddExpenseOpen(false);

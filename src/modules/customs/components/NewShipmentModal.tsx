@@ -91,8 +91,18 @@ export const NewShipmentModal: React.FC<NewShipmentModalProps> = ({
     enabled: isOpen,
     staleTime: 1000 * 60 * 10,
   });
+  const brokersQuery = useQuery({
+    queryKey: ['customs', 'catalogs', 'brokers'],
+    queryFn: () => catalogsApi.searchBrokers(),
+    enabled: isOpen,
+    staleTime: 1000 * 60 * 10,
+  });
   const customsOffices = officesQuery.data || [];
-  const [selectedOrderId, setSelectedOrderId] = useState<string>('NONE');
+  const customsBrokers = brokersQuery.data || [];
+  const availableOrders = (ordersQuery.data?.items ?? []).filter(
+    (ord) => !ord.shipment && ord.status !== 'PENDIENTE_COMPRA' && ord.status !== 'CANCELADA'
+  );
+  const [selectedOrderId, setSelectedOrderId] = useState<string>('');
   const firstInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -122,6 +132,7 @@ export const NewShipmentModal: React.FC<NewShipmentModalProps> = ({
       transport_mode: 'MARITIMO',
       origin_country_code: 'CN',
       destination_customs: '118',
+      customs_broker_id: '',
       etd_date: '',
       eta_date: '',
     },
@@ -131,7 +142,7 @@ export const NewShipmentModal: React.FC<NewShipmentModalProps> = ({
 
   const handleSelectOrder = (orderId: string) => {
     setSelectedOrderId(orderId);
-    if (orderId === 'NONE') return;
+    if (!orderId) return;
     const order = ordersQuery.data?.items.find((o) => o.id === orderId);
     if (!order) return;
 
@@ -150,13 +161,26 @@ export const NewShipmentModal: React.FC<NewShipmentModalProps> = ({
     }
     const matchedSupplier = suppliers.find(
       (s) =>
+        (order.supplierId && s.id === order.supplierId) ||
         s.business_name.toLowerCase().includes(order.supplierName.toLowerCase()) ||
         (order.supplierTaxId && s.tax_id === order.supplierTaxId)
     );
     if (matchedSupplier) {
       setValue('supplier_id', matchedSupplier.id);
+    } else if (order.supplierId) {
+      setValue('supplier_id', order.supplierId);
     }
   };
+
+  useEffect(() => {
+    if (
+      isOpen &&
+      availableOrders.length > 0 &&
+      (!selectedOrderId || !availableOrders.some((o) => o.id === selectedOrderId))
+    ) {
+      handleSelectOrder(availableOrders[0].id);
+    }
+  }, [isOpen, availableOrders.length]);
 
   useEffect(() => {
     void catalogsApi.getForeignSuppliers().then(setSuppliers).catch(() => setSuppliers([]));
@@ -192,27 +216,33 @@ export const NewShipmentModal: React.FC<NewShipmentModalProps> = ({
             <div className="flex items-center justify-between">
               <label className="font-semibold text-primary flex items-center gap-1.5 text-xs">
                 <ClipboardList className="h-4 w-4 text-primary" />
-                Vincular a Pedido de Importación Previo (Recomendado)
+                Pedido de Importación Aprobado *
               </label>
               <span className="text-[10px] text-muted-foreground hidden sm:inline">
                 Importa automáticamente proveedor, incoterm y mercancía
               </span>
             </div>
-            <select
-              value={selectedOrderId}
-              onChange={(e) => handleSelectOrder(e.target.value)}
-              className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background font-medium"
-            >
-              <option value="NONE">— Registrar embarque independiente (sin orden previa) —</option>
-              {(ordersQuery.data?.items ?? []).map((ord) => (
-                <option key={ord.id} value={ord.id}>
-                  {ord.orderNumber} · {ord.supplierName} ({ord.currencyCode} {Number(ord.totalFob).toFixed(2)}) — {ord.currentStage}
-                </option>
-              ))}
-            </select>
+            {availableOrders.length === 0 ? (
+              <div className="p-2.5 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-400 text-[11px]">
+                No hay pedidos aprobados pendientes de embarque. Completa primero la compra en Compras y genera/aprueba la orden en el Apartado 2.
+              </div>
+            ) : (
+              <select
+                value={selectedOrderId}
+                onChange={(e) => handleSelectOrder(e.target.value)}
+                required
+                className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background font-medium"
+              >
+                {availableOrders.map((ord) => (
+                  <option key={ord.id} value={ord.id}>
+                    {ord.orderNumber} · {ord.supplierName} ({ord.currencyCode} {Number(ord.totalFob).toFixed(2)}) — {ord.currentStage}
+                  </option>
+                ))}
+              </select>
+            )}
             <p className="text-[10px] text-muted-foreground flex items-center gap-1">
               <Info className="h-3 w-3 text-primary shrink-0" />
-              El pedido formaliza la compraventa; el embarque formaliza la entrega al transportista y emisión de B/L.
+              Solo se permiten embarques vinculados a una Orden de Importación aprobada.
             </p>
           </div>
 
@@ -339,6 +369,24 @@ export const NewShipmentModal: React.FC<NewShipmentModalProps> = ({
               </div>
             </div>
 
+            <div>
+              <label className="font-medium text-foreground block mb-1">
+                Agente de Aduanas Autorizado (Opcional)
+              </label>
+              <select
+                {...register('customs_broker_id')}
+                className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background font-medium"
+              >
+                <option value="">— Asignar más adelante en Tránsito y Arribo —</option>
+                {customsBrokers.map((broker) => (
+                  <option key={broker.id} value={broker.id}>
+                    {broker.broker_code} — {broker.business_name}
+                    {broker.jurisdiction ? ` (${broker.jurisdiction})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
                 <label className="font-medium text-foreground block mb-1">Fecha Salida (ETD)</label>
@@ -356,7 +404,12 @@ export const NewShipmentModal: React.FC<NewShipmentModalProps> = ({
             <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-8 text-xs">
               Cancelar
             </Button>
-            <Button type="submit" size="sm" disabled={isSubmitting} className="h-8 text-xs font-semibold px-4">
+            <Button
+              type="submit"
+              size="sm"
+              disabled={isSubmitting || availableOrders.length === 0 || !selectedOrderId}
+              className="h-8 text-xs font-semibold px-4"
+            >
               {isSubmitting ? 'Aperturando Expediente...' : 'Crear Expediente'}
             </Button>
           </DialogFooter>

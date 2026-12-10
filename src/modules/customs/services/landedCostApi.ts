@@ -104,7 +104,19 @@ export const landedCostApi = {
     incoterm: string;
     status: string;
     currency_code: string;
-    supplier?: { business_name: string; country_code: string };
+    supplier?: { business_name: string; country_code: string } | null;
+    orders?: Array<{ order_number: string; supplier_name?: string | null }>;
+    goods_receipts?: Array<{
+      id: string;
+      receipt_number: string;
+      warehouse_code: string;
+      status: string;
+    }>;
+    landed_cost_sheet?: {
+      id: string;
+      status: string;
+      approved_by_accountant: boolean;
+    } | null;
     declarations?: Array<{ id: string; dua_number: string; channel: string; status: string }>;
   }>> => {
     const response = await apiClient.get('/customs/landed-cost/eligible-shipments');

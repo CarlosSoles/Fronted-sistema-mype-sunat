@@ -29,9 +29,14 @@ export const useLandedCost = (shipmentId: string) => {
     AddLocalExpensePayload
   >({
     mutationFn: landedCostApi.addLocalExpense,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['landed-cost-expenses', shipmentId] });
-      queryClient.invalidateQueries({ queryKey: ['landed-cost-sheet', shipmentId] });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['landed-cost-expenses', shipmentId] });
+      try {
+        await landedCostApi.calculateLandedCost({ shipment_id: shipmentId });
+      } catch {
+        // Recálculo opcional si la DAM aún no tiene ítems costeables
+      }
+      await queryClient.invalidateQueries({ queryKey: ['landed-cost-sheet', shipmentId] });
     },
   });
 

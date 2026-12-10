@@ -142,23 +142,41 @@ export default function InventoryOpeningPage() {
       if (isPeriodClosed) {
         throw new Error(`El período contable ${form.period} está CERRADO. Debe abrirlo en Contabilidad antes de registrar saldos.`);
       }
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(form.period.trim())) {
+        throw new Error('El período contable debe tener formato AAAA-MM (ej. 2026-01).');
+      }
+      if (!form.documentSerial.trim() || !form.documentNumber.trim()) {
+        throw new Error('La Serie y el Número de documento de sustento son obligatorios.');
+      }
+      const validItems = items.filter((i) => i.sku.trim() && i.quantity > 0);
+      if (validItems.length === 0) {
+        throw new Error('Ingresa al menos un producto con cantidad mayor a 0.');
+      }
+      for (const it of validItems) {
+        if (!(Number(it.unitCost) > 0)) {
+          throw new Error(`El costo unitario para ${it.sku.toUpperCase()} debe ser mayor a S/ 0.00.`);
+        }
+      }
       return inventoryLedgerApi.createOpening({
         ...form,
-        items: items
-          .filter((i) => i.sku.trim() && i.quantity > 0)
-          .map((i) => ({
-            sku: i.sku.trim().toUpperCase(),
-            quantity: Number(i.quantity),
-            unitCost: Number(i.unitCost),
-          })),
+        documentSerial: form.documentSerial.trim().toUpperCase(),
+        documentNumber: form.documentNumber.trim().toUpperCase(),
+        items: validItems.map((i) => ({
+          sku: i.sku.trim().toUpperCase(),
+          quantity: Number(i.quantity),
+          unitCost: Number(i.unitCost),
+        })),
       });
     },
     onSuccess: (result: any) => {
       setError(null);
+      const accountingNotice = result.accountingEntryId
+        ? ` Asiento contable de apertura generado con Doc ${form.documentSerial}-${form.documentNumber} en el período ${form.period}.`
+        : ' Saldo aplicado en almacén sin generación de asiento contable.';
       setSuccess(
         `Saldo inicial cargado exitosamente para ${result.items?.length ?? items.length} producto(s) en ${
           result.warehouseCode ?? form.warehouseCode
-        }. Asiento contable de apertura generado con Doc ${form.documentSerial}-${form.documentNumber} en el período ${form.period}.`
+        }.${accountingNotice}`
       );
       queryClient.invalidateQueries({ queryKey: ['inventory', 'stocks'] });
       queryClient.invalidateQueries({ queryKey: ['inventory', 'kardex'] });
@@ -207,7 +225,7 @@ export default function InventoryOpeningPage() {
             const quantity = parseFloat(cols[1]);
             const unitCost = parseFloat(cols[2]);
 
-            if (sku && !isNaN(quantity) && !isNaN(unitCost) && quantity > 0) {
+            if (sku && !isNaN(quantity) && !isNaN(unitCost) && quantity > 0 && unitCost > 0) {
               newItems.push({ sku, quantity, unitCost });
             }
           }
@@ -582,10 +600,11 @@ export default function InventoryOpeningPage() {
                         <Input
                           type="number"
                           step="0.0001"
-                          min="0"
+                          min="0.0001"
                           placeholder="0.00"
                           value={item.quantity || ''}
-                          onChange={(e) => updateItem(index, { quantity: Number(e.target.value) })}
+                          onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                          onChange={(e) => updateItem(index, { quantity: Math.max(0, Number(e.target.value) || 0) })}
                           className="h-8 text-xs text-right font-mono font-semibold"
                         />
                       </td>
@@ -593,10 +612,11 @@ export default function InventoryOpeningPage() {
                         <Input
                           type="number"
                           step="0.0001"
-                          min="0"
+                          min="0.0001"
                           placeholder="0.0000"
                           value={item.unitCost || ''}
-                          onChange={(e) => updateItem(index, { unitCost: Number(e.target.value) })}
+                          onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                          onChange={(e) => updateItem(index, { unitCost: Math.max(0, Number(e.target.value) || 0) })}
                           className="h-8 text-xs text-right font-mono"
                         />
                       </td>

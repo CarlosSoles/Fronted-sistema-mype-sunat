@@ -172,7 +172,7 @@ const COMMON_REASONS = [
 interface ItemRowState {
   sku: string;
   systemStock: number;
-  countedStock: number;
+  countedStock: number | '';
   quantity: number;
   difference: number;
   unitCost: number;
@@ -203,6 +203,7 @@ export default function InventoryAdjustmentsPage() {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedAdjustment, setSelectedAdjustment] = useState<InventoryAdjustmentRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [exportBanner, setExportBanner] = useState<string | null>(null);
 
   // Filtros
   const [searchTerm, setSearchTerm] = useState('');
@@ -259,9 +260,15 @@ export default function InventoryAdjustmentsPage() {
   );
 
   const createMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       if (!form.responsible.trim()) {
         throw new Error('Debe asignar un responsable con autorización (ADMIN, SUPERVISOR o GERENCIA) para ejecutar el ajuste físico.');
+      }
+
+      for (const row of items) {
+        if (row.sku.trim() && (row.countedStock === '' || Number(row.countedStock) < 0)) {
+          throw new Error(`Ingresa un conteo físico válido (>= 0) para el SKU ${row.sku.toUpperCase()}.`);
+        }
       }
 
       const itemsWithDifference = items.filter(
@@ -272,14 +279,41 @@ export default function InventoryAdjustmentsPage() {
         throw new Error('No se han registrado diferencias físicas entre el conteo real y el stock en libros para regularizar.');
       }
 
-      return inventoryLedgerApi.createAdjustment({
-        ...form,
-        items: itemsWithDifference.map((i) => ({
-          sku: i.sku.trim().toUpperCase(),
-          quantity: Math.abs(i.difference),
-          unitCost: form.type === 'ENTRADA' ? Number(i.unitCost || 0) : undefined,
-        })),
-      });
+      const surpluses = itemsWithDifference.filter((i) => i.difference > 0);
+      const shortages = itemsWithDifference.filter((i) => i.difference < 0);
+
+      for (const s of surpluses) {
+        if (!(Number(s.unitCost) > 0)) {
+          throw new Error(
+            `El sobrante de ${s.sku.toUpperCase()} requiere un costo unitario mayor a S/ 0.00 para valorizar la entrada en Kardex.`
+          );
+        }
+      }
+
+      if (surpluses.length > 0) {
+        await inventoryLedgerApi.createAdjustment({
+          ...form,
+          type: 'ENTRADA',
+          items: surpluses.map((i) => ({
+            sku: i.sku.trim().toUpperCase(),
+            quantity: Math.abs(i.difference),
+            unitCost: Number(i.unitCost),
+          })),
+        });
+      }
+
+      if (shortages.length > 0) {
+        await inventoryLedgerApi.createAdjustment({
+          ...form,
+          type: 'SALIDA',
+          items: shortages.map((i) => ({
+            sku: i.sku.trim().toUpperCase(),
+            quantity: Math.abs(i.difference),
+          })),
+        });
+      }
+
+      return true;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['inventory', 'adjustments'] });
@@ -355,8 +389,9 @@ export default function InventoryAdjustmentsPage() {
   );
 
   const handleExportCsv = () => {
+    setExportBanner(null);
     if (filteredAdjustments.length === 0) {
-      alert('No hay ajustes de inventario para exportar.');
+      setExportBanner('No hay ajustes de inventario para exportar.');
       return;
     }
     const headers = [
@@ -456,6 +491,12 @@ export default function InventoryAdjustmentsPage() {
           Nuevo ajuste
         </Button>
       </PageHeader>
+
+      {exportBanner && (
+        <div className="mb-3 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-600 dark:text-amber-400">
+          {exportBanner}
+        </div>
+      )}
 
       {/* Tarjetas de Métricas Rápidas */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
@@ -831,7 +872,7 @@ export default function InventoryAdjustmentsPage() {
                           (b) => b.sku.toLowerCase() === it.sku.toLowerCase()
                         );
                         const curStock = Number(bal?.currentStock ?? 0);
-                        const diff = it.countedStock - curStock;
+                        const diff = it.countedStock === '' ? 0 : Number(it.countedStock) - curStock;
                         return {
                           ...it,
                           systemStock: curStock,
@@ -1047,15 +1088,25 @@ export default function InventoryAdjustmentsPage() {
                         step="any"
                         min="0"
                         value={item.countedStock}
+                        onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
                         onChange={(e) => {
-                          const counted = parseFloat(e.target.value) || 0;
+                          const raw = e.target.value;
+                          if (raw === '') {
+                            updateItem(index, {
+                              countedStock: '',
+                              difference: 0,
+                              quantity: 0,
+                            });
+                            return;
+                          }
+                          const parsed = parseFloat(raw);
+                          const counted = Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
                           const diff = counted - item.systemStock;
                           updateItem(index, {
                             countedStock: counted,
                             difference: diff,
                             quantity: Math.abs(diff),
                           });
-                          // Si hay variación, sincronizar el tipo de ajuste
                           if (diff < 0 && form.type !== 'SALIDA') {
                             setForm((f) => ({ ...f, type: 'SALIDA' }));
                           } else if (diff > 0 && form.type !== 'ENTRADA') {
@@ -1101,15 +1152,39 @@ export default function InventoryAdjustmentsPage() {
                     {/* 4. Impacto Valuado */}
                     <div className="sm:col-span-2">
                       <span className="text-[10px] uppercase font-semibold text-muted-foreground block mb-1">
-                        Impacto Valuado
+                        {item.difference > 0 ? 'Costo Sobrante (S/)' : 'Impacto Valuado'}
                       </span>
-                      <div className="h-8 px-2 flex items-center justify-end rounded-md bg-muted/30 border text-xs font-mono font-bold">
-                        {item.difference < 0 ? '-' : item.difference > 0 ? '+' : ''}S/{' '}
-                        {(item.quantity * Number(matchedBalance?.averageUnitCost ?? item.unitCost ?? 0)).toFixed(2)}
-                      </div>
-                      <span className="text-[9px] text-muted-foreground block mt-0.5 text-right font-mono">
-                        Costo: S/ {Number(matchedBalance?.averageUnitCost ?? item.unitCost ?? 0).toFixed(4)}
-                      </span>
+                      {item.difference > 0 ? (
+                        <>
+                          <Input
+                            type="number"
+                            step="0.0001"
+                            min="0.0001"
+                            value={item.unitCost || ''}
+                            placeholder="0.0000"
+                            onKeyDown={(e) => ['-', '+', 'e', 'E'].includes(e.key) && e.preventDefault()}
+                            onChange={(e) =>
+                              updateItem(index, {
+                                unitCost: Math.max(0, parseFloat(e.target.value) || 0),
+                              })
+                            }
+                            className="h-8 text-xs font-bold font-mono text-right"
+                          />
+                          <span className="text-[9px] text-muted-foreground block mt-0.5 text-right font-mono">
+                            +S/ {(item.quantity * Number(item.unitCost || 0)).toFixed(2)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <div className="h-8 px-2 flex items-center justify-end rounded-md bg-muted/30 border text-xs font-mono font-bold">
+                            {item.difference < 0 ? '-' : ''}S/{' '}
+                            {(item.quantity * Number(matchedBalance?.averageUnitCost ?? item.unitCost ?? 0)).toFixed(2)}
+                          </div>
+                          <span className="text-[9px] text-muted-foreground block mt-0.5 text-right font-mono">
+                            Costo: S/ {Number(matchedBalance?.averageUnitCost ?? item.unitCost ?? 0).toFixed(4)}
+                          </span>
+                        </>
+                      )}
                     </div>
 
                     {/* Eliminar fila */}
