@@ -1,0 +1,29 @@
+{
+    "ci": {
+        "collect": {
+            "numberOfRuns": 3,
+            "url": [
+                "https://syncsunat.tech/"
+            ]
+        },
+        "assert": {
+            "assertions": {
+                "categories:performance": [
+                    "warn",
+                    {
+                        "minScore": 0.85
+                    }
+                ],
+                "categories:accessibility": [
+                    "warn",
+                    {
+                        "minScore": 0.88
+                    }
+                ]
+            }
+        },
+        "upload": {
+            "target": "temporary-public-storage"
+        }
+    }
+}
