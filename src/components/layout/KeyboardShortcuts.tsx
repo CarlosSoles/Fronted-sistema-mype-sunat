@@ -4,8 +4,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useServerPermissions } from '@/modules/auth/hooks/useServerPermissions';
 
 const ATAJOS = [
-  { tecla: 'g v', accion: 'Ventas', path: '/sales'},
-  { tecla: 'g p', accion: 'Punto de venta', path: '/sales/pos'},
+  // El docente pidió que G+V lleve directo al punto de venta; el listado queda en G+L.
+  { tecla: 'g v', accion: 'Punto de venta', path: '/sales/pos'},
+  { tecla: 'g l', accion: 'Ventas (listado)', path: '/sales'},
   { tecla: 'g h', accion: 'Historial de ventas', path: '/sales/historial'},
   { tecla: 'g b', accion: 'CxC y cobros', path: '/sales/cobranzas'},
   { tecla: 'g c', accion: 'Compras', path: '/purchases'},
@@ -57,7 +58,7 @@ export function KeyboardShortcuts() {
 
   return (
     <>
-      {prefijo ? <div role="status" className="fixed bottom-4 left-4 z-50 rounded-md border bg-background px-3 py-2 text-xs shadow-lg">g… <span className="text-muted-foreground">pulsa v, c, f, i, a, h o b</span></div> : null}
+      {prefijo ? <div role="status" className="fixed bottom-4 left-4 z-50 rounded-md border bg-background px-3 py-2 text-xs shadow-lg">g… <span className="text-muted-foreground">pulsa v, l, c, f, i, a, h o b</span></div> : null}
       <Dialog open={ayuda} onOpenChange={setAyuda}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>Atajos de teclado</DialogTitle><DialogDescription>Navega sin usar el mouse. Los atajos no funcionan mientras escribes.</DialogDescription></DialogHeader>
