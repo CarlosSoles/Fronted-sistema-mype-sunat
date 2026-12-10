@@ -1,31 +1,110 @@
-name: Lighthouse nocturno
+name: Lighthouse
 
-# Auditoría de calidad del frontend publicado. Es informativa a propósito:
-# las aserciones están en "warn" y corre por horario, no en cada PR, para no
-# acoplar los PRs del frontend a un despliegue externo.
+# Calidad del frontend publicado. Dos modos:
+#  - pull_request: audita el preview de Cloudflare Pages de esa rama.
+#  - horario/manual: audita el sitio en producción.
+# Las aserciones están en "warn" (ver lighthouserc.json): informan, no bloquean.
 on:
+  pull_request:
+    branches: [main, dev]
   schedule:
     # Lunes 06:00 UTC = 01:00 en Lima.
     - cron: '0 6 * * 1'
   workflow_dispatch:
 
 concurrency:
-  group: lighthouse-nocturno
+  group: lighthouse-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  audit:
+  nocturno:
     name: Auditar syncsunat.tech
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Lighthouse CI
-        uses: treosh/lighthouse-ci-action@v12
+        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
         with:
           configPath: './lighthouserc.json'
+          uploadArtifacts: true
+          temporaryPublicStorage: true
+
+  preview:
+    name: Auditar el preview del PR
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # Cloudflare Pages construye el preview al abrir el PR. Se espera a que el
+      # alias de la rama sirva el asset que acaba de construir CI: así no se
+      # audita un deployment anterior de la misma rama.
+      - name: Esperar el preview de este commit
+        id: preview
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          slug=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' \
+            | sed -E 's#[^a-z0-9]+#-#g' | sed -E 's#^-+##; s#-+$##')
+          url="https://${slug}.sync-sunat-ekt.pages.dev"
+          asset=$(grep -o 'assets/index-[A-Za-z0-9_-]*\.js' dist/index.html | head -n 1)
+          echo "preview: $url"
+          echo "asset esperado: $asset"
+          for intento in $(seq 1 40); do
+            html=$(curl -fsS --max-time 20 "$url" || true)
+            if printf '%s' "$html" | grep -q "$asset"; then
+              echo "url=$url" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            echo "intento $intento: el preview aún no sirve este build"
+            sleep 15
+          done
+          echo "::error::El preview de $slug no sirvió el build de este commit en 10 minutos"
+          exit 1
+
+      - name: Config del audit para el preview
+        env:
+          PREVIEW_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          cat > lighthouserc.preview.json <<JSON
+          {
+            "ci": {
+              "collect": { "numberOfRuns": 3, "url": ["${PREVIEW_URL}"] },
+              "assert": {
+                "assertions": {
+                  "categories:performance": ["warn", { "minScore": 0.85 }],
+                  "categories:accessibility": ["warn", { "minScore": 0.88 }]
+                }
+              },
+              "upload": { "target": "temporary-public-storage" }
+            }
+          }
+          JSON
+
+      - name: Lighthouse CI
+        uses: treosh/lighthouse-ci-action@3e7e23fb74242897f95c0ba9cabad3d0227b9b18 # v12
+        with:
+          configPath: './lighthouserc.preview.json'
           uploadArtifacts: true
           temporaryPublicStorage: true
