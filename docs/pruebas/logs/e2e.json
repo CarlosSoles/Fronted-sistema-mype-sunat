@@ -1,12 +1,12 @@
 {
   "config": {
     "argv": [
-      "C:\\Program Files\\nodejs\\node.exe",
-      "C:\\Taller\\frontend\\node_modules\\@playwright\\test\\cli.js",
+      "/usr/bin/node",
+      "/work/node_modules/.bin/playwright",
       "test"
     ],
-    "configFile": "C:\\Taller\\frontend\\playwright.config.ts",
-    "rootDir": "C:/Taller/frontend/e2e",
+    "configFile": "/work/playwright.config.ts",
+    "rootDir": "/work/e2e",
     "failOnFlakyTests": false,
     "forbidOnly": false,
     "fullyParallel": false,
@@ -22,7 +22,7 @@
     "preserveOutput": "always",
     "projects": [
       {
-        "outputDir": "C:/Taller/frontend/docs/pruebas/videos",
+        "outputDir": "/work/docs/pruebas/ejecuciones",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -30,7 +30,7 @@
         },
         "id": "chromium",
         "name": "chromium",
-        "testDir": "C:/Taller/frontend/e2e",
+        "testDir": "/work/e2e",
         "testIgnore": [],
         "testMatch": [
           "**/*.@(spec|test).?(c|m)[jt]s?(x)"
@@ -42,20 +42,20 @@
       {
         "grep": {},
         "grepInvert": null,
-        "outputDir": "C:\\Taller\\frontend\\docs\\pruebas\\videos",
+        "outputDir": "/work/docs/pruebas/ejecuciones",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
           "actualWorkers": 1
         },
         "name": "chromium",
-        "testDir": "C:\\Taller\\frontend\\e2e",
-        "snapshotDir": "C:\\Taller\\frontend\\e2e",
+        "testDir": "/work/e2e",
+        "snapshotDir": "/work/e2e",
         "testIgnore": [],
         "testMatch": "**/*.@(spec|test).?(c|m)[jt]s?(x)",
         "timeout": 120000,
         "use": {
-          "baseURL": "https://sync-sunat.pages.dev",
+          "baseURL": "https://syncsunat.tech",
           "video": "on",
           "screenshot": "on",
           "trace": "retain-on-failure",
@@ -136,23 +136,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 6675,
+                      "duration": 6600,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:28:30.386Z",
+                      "startTime": "2026-12-10T02:35:29.735Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\contabilidad-Contabilidad--2cbbf-ario-al-detalle-del-asiento-chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/contabilidad-Contabilidad--2cbbf-ario-al-detalle-del-asiento-chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\contabilidad-Contabilidad--2cbbf-ario-al-detalle-del-asiento-chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/contabilidad-Contabilidad--2cbbf-ario-al-detalle-del-asiento-chromium/video.webm"
                         }
                       ]
                     }
@@ -181,23 +181,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 8628,
+                      "duration": 8501,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:28:37.361Z",
+                      "startTime": "2026-12-10T02:35:36.669Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\contabilidad-Contabilidad--31b25-de-los-reportes-del-período-chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/contabilidad-Contabilidad--31b25-de-los-reportes-del-período-chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\contabilidad-Contabilidad--31b25-de-los-reportes-del-período-chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/contabilidad-Contabilidad--31b25-de-los-reportes-del-período-chromium/video.webm"
                         }
                       ]
                     }
@@ -226,23 +226,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5727,
+                      "duration": 5591,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:28:46.004Z",
+                      "startTime": "2026-12-10T02:35:45.180Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\contabilidad-Contabilidad--5a280-scarga-del-libro-diario-5-1-chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/contabilidad-Contabilidad--5a280-scarga-del-libro-diario-5-1-chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\contabilidad-Contabilidad--5a280-scarga-del-libro-diario-5-1-chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/contabilidad-Contabilidad--5a280-scarga-del-libro-diario-5-1-chromium/video.webm"
                         }
                       ]
                     }
@@ -271,23 +271,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 7131,
+                      "duration": 6494,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:28:51.742Z",
+                      "startTime": "2026-12-10T02:35:50.783Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\contabilidad-Contabilidad--fb06f-o-ofrece-cuentas-imputables-chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/contabilidad-Contabilidad--fb06f-o-ofrece-cuentas-imputables-chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\contabilidad-Contabilidad--fb06f-o-ofrece-cuentas-imputables-chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/contabilidad-Contabilidad--fb06f-o-ofrece-cuentas-imputables-chromium/video.webm"
                         }
                       ]
                     }
@@ -333,23 +333,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5922,
+                      "duration": 5569,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:28:58.905Z",
+                      "startTime": "2026-12-10T02:35:57.303Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-28804-el-general-de-importaciones-chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-28804-el-general-de-importaciones-chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-28804-el-general-de-importaciones-chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-28804-el-general-de-importaciones-chromium/video.webm"
                         }
                       ]
                     }
@@ -378,23 +378,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5794,
+                      "duration": 5271,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:29:04.841Z",
+                      "startTime": "2026-12-10T02:36:02.883Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-dfd6d-pedidos-y-órdenes-de-compra-chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-dfd6d-pedidos-y-órdenes-de-compra-chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-dfd6d-pedidos-y-órdenes-de-compra-chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-dfd6d-pedidos-y-órdenes-de-compra-chromium/video.webm"
                         }
                       ]
                     }
@@ -423,23 +423,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5805,
+                      "duration": 5353,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:29:10.648Z",
+                      "startTime": "2026-12-10T02:36:08.163Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-4200b--·-proveedores-del-exterior-chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-4200b--·-proveedores-del-exterior-chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-4200b--·-proveedores-del-exterior-chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-4200b--·-proveedores-del-exterior-chromium/video.webm"
                         }
                       ]
                     }
@@ -468,23 +468,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5291,
+                      "duration": 7117,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:29:16.467Z",
+                      "startTime": "2026-12-10T02:36:13.526Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-1103b-cotizaciones-de-importación-chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-1103b-cotizaciones-de-importación-chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-1103b-cotizaciones-de-importación-chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-1103b-cotizaciones-de-importación-chromium/video.webm"
                         }
                       ]
                     }
@@ -513,23 +513,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5220,
+                      "duration": 5438,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:29:21.770Z",
+                      "startTime": "2026-12-10T02:36:20.652Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-6256a-s-y-liquidación-de-tributos-chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-6256a-s-y-liquidación-de-tributos-chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-6256a-s-y-liquidación-de-tributos-chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-6256a-s-y-liquidación-de-tributos-chromium/video.webm"
                         }
                       ]
                     }
@@ -558,23 +558,23 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 5674,
+                      "duration": 5259,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-09T06:29:27.001Z",
+                      "startTime": "2026-12-10T02:36:26.099Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "screenshot",
                           "contentType": "image/png",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-3139a-de-importación-landed-cost--chromium\\test-finished-1.png"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-3139a-de-importación-landed-cost--chromium/test-finished-1.png"
                         },
                         {
                           "name": "video",
                           "contentType": "video/webm",
-                          "path": "C:\\Taller\\frontend\\docs\\pruebas\\videos\\importaciones-Importacione-3139a-de-importación-landed-cost--chromium\\video.webm"
+                          "path": "/work/docs/pruebas/ejecuciones/importaciones-Importacione-3139a-de-importación-landed-cost--chromium/video.webm"
                         }
                       ]
                     }
@@ -594,8 +594,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-09T06:28:29.668Z",
-    "duration": 63254.957,
+    "startTime": "2026-12-10T02:35:29.350Z",
+    "duration": 63404.869000000006,
     "expected": 10,
     "skipped": 0,
     "unexpected": 0,
