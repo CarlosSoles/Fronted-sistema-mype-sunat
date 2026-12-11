@@ -37,11 +37,12 @@ const PERIOD_CODE_KEYS = [
   'codigoPeriodo',
   'codigo_periodo',
   'numeroPeriodo',
+  'perTributario',
   'codigo',
 ] as const;
 
 const PERIOD_BOOK_KEYS = ['bookCode', 'codigoLibro', 'libro'] as const;
-const PERIOD_STATUS_KEYS = ['status', 'estado'] as const;
+const PERIOD_STATUS_KEYS = ['status', 'estado', 'desEstado', 'codEstado'] as const;
 const PERIOD_START_KEYS = ['startDate', 'fechaInicio', 'desde'] as const;
 const PERIOD_END_KEYS = ['endDate', 'fechaFin', 'hasta'] as const;
 const PERIOD_COUNT_KEYS = [
@@ -52,7 +53,7 @@ const PERIOD_COUNT_KEYS = [
   'records',
 ] as const;
 
-const PERIOD_LIST_KEYS = ['periodos', 'periods', 'data', 'items', 'lista'] as const;
+const PERIOD_LIST_KEYS = ['periodos', 'periods', 'data', 'items', 'lista', 'lisPeriodos'] as const;
 
 const readString = (source: Record<string, unknown>, keys: readonly string[]): string | undefined => {
   for (const key of keys) {
@@ -107,8 +108,13 @@ const mapPeriodItem = (item: unknown): SirePeriodo | null => {
 export const normalizeSirePeriods = (raw: unknown): SirePeriodo[] => {
   if (raw === null || raw === undefined) return [];
 
+  if (typeof raw === 'string' || typeof raw === 'number') {
+    const single = mapPeriodItem(raw);
+    return single ? [single] : [];
+  }
+
   if (Array.isArray(raw)) {
-    return raw.map(mapPeriodItem).filter((item): item is SirePeriodo => item !== null);
+    return raw.flatMap((item) => normalizeSirePeriods(item));
   }
 
   if (!isRecord(raw)) return [];

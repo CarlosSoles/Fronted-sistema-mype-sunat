@@ -139,6 +139,56 @@ describe('sireApi.getPeriodosStatus', () => {
     expect(options.signal).toBeDefined();
   });
 
+  it('aplana periodos agrupados por numEjercicio y lisPeriodos', async () => {
+    const grouped = {
+      status: 'COMPLETED',
+      periods: [
+        {
+          numEjercicio: '2026',
+          desEstado: 'Presentado',
+          lisPeriodos: [
+            { perTributario: '202612', codEstado: '03', desEstado: 'No Presentado' },
+            { perTributario: '202611', codEstado: '03', desEstado: 'No Presentado' },
+            { perTributario: '202610', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202609', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202608', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202607', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202606', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202605', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202604', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202603', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202602', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202601', codEstado: '01', desEstado: 'Presentado' },
+          ],
+        },
+        {
+          numEjercicio: '2025',
+          desEstado: 'Presentado',
+          lisPeriodos: [
+            { perTributario: '202512', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202511', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202510', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202509', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202508', codEstado: '01', desEstado: 'Presentado' },
+            { perTributario: '202507', codEstado: '02', desEstado: 'Presentado' },
+            { perTributario: '202506', codEstado: '02', desEstado: 'Presentado' },
+            { perTributario: '202505', codEstado: '02', desEstado: 'Presentado' },
+          ],
+        },
+      ],
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue(grouped),
+    }));
+
+    const response = await sireApi.getPeriodosStatus('msg-123');
+    expect(response.periods).toHaveLength(20);
+    expect(response.periods[0]).toEqual({ period: '202612', status: 'No Presentado' });
+    expect(response.periods.at(-1)).toEqual({ period: '202505', status: 'Presentado' });
+  });
+
   it('normaliza un payload de SUNAT con objetos y nombres en español', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
