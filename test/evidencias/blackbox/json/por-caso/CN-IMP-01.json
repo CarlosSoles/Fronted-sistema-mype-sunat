@@ -1,0 +1,52 @@
+﻿{
+    "title":  "CN-IMP-01 · Proveedor del Exterior: bloqueo por campos vacíos, país ISO-2 y correo inválido",
+    "ok":  true,
+    "tags":  [
+
+             ],
+    "tests":  [
+                  {
+                      "timeout":  90000,
+                      "annotations":  [
+
+                                      ],
+                      "expectedStatus":  "passed",
+                      "projectId":  "chromium",
+                      "projectName":  "chromium",
+                      "results":  [
+                                      {
+                                          "workerIndex":  0,
+                                          "parallelIndex":  0,
+                                          "status":  "passed",
+                                          "duration":  24535,
+                                          "errors":  [
+
+                                                     ],
+                                          "stdout":  [
+
+                                                     ],
+                                          "stderr":  [
+
+                                                     ],
+                                          "retry":  0,
+                                          "startTime":  "2026-12-11T18:35:54.647Z",
+                                          "annotations":  [
+
+                                                          ],
+                                          "attachments":  [
+                                                              {
+                                                                  "name":  "screenshot",
+                                                                  "contentType":  "image/png",
+                                                                  "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\importaciones-CN-IMP-Caja--a1fdb-aís-ISO-2-y-correo-inválido-chromium\\test-finished-1.png"
+                                                              }
+                                                          ]
+                                      }
+                                  ],
+                      "status":  "expected"
+                  }
+              ],
+    "id":  "dff8a9bfbcb11fd0cb42-e0410d5e5cc1a0eb6c08",
+    "file":  "importaciones/CN-IMP.spec.ts",
+    "line":  13,
+    "column":  3
+}

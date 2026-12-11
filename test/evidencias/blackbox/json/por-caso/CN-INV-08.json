@@ -1,0 +1,52 @@
+﻿{
+    "title":  "CN-INV-08 · Ajustes y Toma Física (Op. 28): rechazo sin motivo ni conteo físico válido",
+    "ok":  true,
+    "tags":  [
+
+             ],
+    "tests":  [
+                  {
+                      "timeout":  90000,
+                      "annotations":  [
+
+                                      ],
+                      "expectedStatus":  "passed",
+                      "projectId":  "chromium",
+                      "projectName":  "chromium",
+                      "results":  [
+                                      {
+                                          "workerIndex":  1,
+                                          "parallelIndex":  0,
+                                          "status":  "passed",
+                                          "duration":  75481,
+                                          "errors":  [
+
+                                                     ],
+                                          "stdout":  [
+
+                                                     ],
+                                          "stderr":  [
+
+                                                     ],
+                                          "retry":  0,
+                                          "startTime":  "2026-12-11T18:45:30.027Z",
+                                          "annotations":  [
+
+                                                          ],
+                                          "attachments":  [
+                                                              {
+                                                                  "name":  "screenshot",
+                                                                  "contentType":  "image/png",
+                                                                  "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-cf964-ivo-ni-conteo-físico-válido-chromium\\test-finished-1.png"
+                                                              }
+                                                          ]
+                                      }
+                                  ],
+                      "status":  "expected"
+                  }
+              ],
+    "id":  "7d8adf61b4f57af147f5-cf70f9cd792b430d1eac",
+    "file":  "inventario/CN-INV.spec.ts",
+    "line":  146,
+    "column":  3
+}

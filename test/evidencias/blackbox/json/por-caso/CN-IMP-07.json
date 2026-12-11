@@ -1,0 +1,52 @@
+﻿{
+    "title":  "CN-IMP-07 · Tránsito y Embarque BL: rechazo de envío vacío sin documento de transporte",
+    "ok":  true,
+    "tags":  [
+
+             ],
+    "tests":  [
+                  {
+                      "timeout":  90000,
+                      "annotations":  [
+
+                                      ],
+                      "expectedStatus":  "passed",
+                      "projectId":  "chromium",
+                      "projectName":  "chromium",
+                      "results":  [
+                                      {
+                                          "workerIndex":  0,
+                                          "parallelIndex":  0,
+                                          "status":  "passed",
+                                          "duration":  45654,
+                                          "errors":  [
+
+                                                     ],
+                                          "stdout":  [
+
+                                                     ],
+                                          "stderr":  [
+
+                                                     ],
+                                          "retry":  0,
+                                          "startTime":  "2026-12-11T18:39:10.230Z",
+                                          "annotations":  [
+
+                                                          ],
+                                          "attachments":  [
+                                                              {
+                                                                  "name":  "screenshot",
+                                                                  "contentType":  "image/png",
+                                                                  "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\importaciones-CN-IMP-Caja--ea43b-sin-documento-de-transporte-chromium\\test-finished-1.png"
+                                                              }
+                                                          ]
+                                      }
+                                  ],
+                      "status":  "expected"
+                  }
+              ],
+    "id":  "dff8a9bfbcb11fd0cb42-73ee96403d6bbb7c7bf0",
+    "file":  "importaciones/CN-IMP.spec.ts",
+    "line":  143,
+    "column":  3
+}

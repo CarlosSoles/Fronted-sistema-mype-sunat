@@ -1,0 +1,52 @@
+﻿{
+    "title":  "CN-IMP-02 · Cotización RFQ: rechazo por título vacío, cantidad cero y FOB negativo",
+    "ok":  true,
+    "tags":  [
+
+             ],
+    "tests":  [
+                  {
+                      "timeout":  90000,
+                      "annotations":  [
+
+                                      ],
+                      "expectedStatus":  "passed",
+                      "projectId":  "chromium",
+                      "projectName":  "chromium",
+                      "results":  [
+                                      {
+                                          "workerIndex":  0,
+                                          "parallelIndex":  0,
+                                          "status":  "passed",
+                                          "duration":  26929,
+                                          "errors":  [
+
+                                                     ],
+                                          "stdout":  [
+
+                                                     ],
+                                          "stderr":  [
+
+                                                     ],
+                                          "retry":  0,
+                                          "startTime":  "2026-12-11T18:36:19.543Z",
+                                          "annotations":  [
+
+                                                          ],
+                                          "attachments":  [
+                                                              {
+                                                                  "name":  "screenshot",
+                                                                  "contentType":  "image/png",
+                                                                  "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\importaciones-CN-IMP-Caja--00667-antidad-cero-y-FOB-negativo-chromium\\test-finished-1.png"
+                                                              }
+                                                          ]
+                                      }
+                                  ],
+                      "status":  "expected"
+                  }
+              ],
+    "id":  "dff8a9bfbcb11fd0cb42-5505817a496d17993556",
+    "file":  "importaciones/CN-IMP.spec.ts",
+    "line":  44,
+    "column":  3
+}

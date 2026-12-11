@@ -41,6 +41,9 @@ lerna-debug.log*
 # Cobertura y Pruebas
 coverage/
 *.lcov
+test/evidencias/*/ejecuciones/
+test/evidencias/e2e/videos/
+*.webm
 
 # Configuraciones de Editor e IDE
 .vscode/*

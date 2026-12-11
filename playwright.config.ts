@@ -9,28 +9,30 @@ import { defineConfig, devices } from '@playwright/test';
  */
 export default defineConfig({
   testDir: './e2e',
-  timeout: 120_000,
+  timeout: 180_000,
   expect: { timeout: 20_000 },
   fullyParallel: false,
   workers: 1,
   retries: 0,
   reporter: [
     ['list'],
-    ['json', { outputFile: 'docs/pruebas/logs/e2e.json' }],
+    ['json', { outputFile: 'test/evidencias/e2e/json/playwright-results.json' }],
   ],
   /**
-   * Las grabaciones y trazas van a una carpeta ignorada por git: la evidencia
-   * curada (videos con nombre E2E-C*, GIF y capturas) vive en `videos/`, y
-   * Playwright vacía `outputDir` al iniciar cada corrida.
+   * Las grabaciones y trazas temporales van a `ejecuciones/`, mientras que las
+   * evidencias finales E2E (videos, capturas, logs y JSON) se guardan en
+   * `test/evidencias/e2e/`.
    */
-  outputDir: 'docs/pruebas/ejecuciones',
+  outputDir: 'test/evidencias/e2e/ejecuciones',
   use: {
-    baseURL: 'https://syncsunat.tech',
+    baseURL:
+      (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env?.PLAYWRIGHT_BASE_URL ||
+      'http://localhost:5173',
     video: 'on',
     screenshot: 'on',
     trace: 'retain-on-failure',
     viewport: { width: 1440, height: 900 },
-    launchOptions: { slowMo: 250 },
+    launchOptions: { slowMo: 900 },
   },
   projects: [
     {

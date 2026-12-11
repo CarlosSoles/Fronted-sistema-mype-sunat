@@ -1,0 +1,443 @@
+﻿{
+    "suites":  [
+                   {
+                       "title":  "inventario\\CN-INV.spec.ts",
+                       "file":  "inventario/CN-INV.spec.ts",
+                       "column":  0,
+                       "line":  0,
+                       "specs":  [
+
+                                 ],
+                       "suites":  [
+                                      {
+                                          "title":  "Caja Negra Inventario y Kardex — Validaciones y Manejo de Errores",
+                                          "file":  "inventario/CN-INV.spec.ts",
+                                          "line":  8,
+                                          "column":  6,
+                                          "specs":  [
+                                                        {
+                                                            "title":  "CN-INV-01 · Catálogo de Productos: bloqueo con SKU vacío y SPN inválido en Importado",
+                                                            "ok":  true,
+                                                            "tags":  [
+
+                                                                     ],
+                                                            "tests":  [
+                                                                          {
+                                                                              "timeout":  90000,
+                                                                              "annotations":  [
+
+                                                                                              ],
+                                                                              "expectedStatus":  "passed",
+                                                                              "projectId":  "chromium",
+                                                                              "projectName":  "chromium",
+                                                                              "results":  [
+                                                                                              {
+                                                                                                  "workerIndex":  1,
+                                                                                                  "parallelIndex":  0,
+                                                                                                  "status":  "passed",
+                                                                                                  "duration":  21858,
+                                                                                                  "errors":  [
+
+                                                                                                             ],
+                                                                                                  "stdout":  [
+
+                                                                                                             ],
+                                                                                                  "stderr":  [
+
+                                                                                                             ],
+                                                                                                  "retry":  0,
+                                                                                                  "startTime":  "2026-12-11T18:41:52.900Z",
+                                                                                                  "annotations":  [
+
+                                                                                                                  ],
+                                                                                                  "attachments":  [
+                                                                                                                      {
+                                                                                                                          "name":  "screenshot",
+                                                                                                                          "contentType":  "image/png",
+                                                                                                                          "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-45bb2-y-SPN-inválido-en-Importado-chromium\\test-finished-1.png"
+                                                                                                                      }
+                                                                                                                  ]
+                                                                                              }
+                                                                                          ],
+                                                                              "status":  "expected"
+                                                                          }
+                                                                      ],
+                                                            "id":  "7d8adf61b4f57af147f5-11196817d1e9fc2c71ae",
+                                                            "file":  "inventario/CN-INV.spec.ts",
+                                                            "line":  13,
+                                                            "column":  3
+                                                        },
+                                                        {
+                                                            "title":  "CN-INV-02 · Movimientos Manuales: exclusión de operaciones 01/02/16 y rechazo de cantidad cero",
+                                                            "ok":  true,
+                                                            "tags":  [
+
+                                                                     ],
+                                                            "tests":  [
+                                                                          {
+                                                                              "timeout":  90000,
+                                                                              "annotations":  [
+
+                                                                                              ],
+                                                                              "expectedStatus":  "passed",
+                                                                              "projectId":  "chromium",
+                                                                              "projectName":  "chromium",
+                                                                              "results":  [
+                                                                                              {
+                                                                                                  "workerIndex":  1,
+                                                                                                  "parallelIndex":  0,
+                                                                                                  "status":  "passed",
+                                                                                                  "duration":  26588,
+                                                                                                  "errors":  [
+
+                                                                                                             ],
+                                                                                                  "stdout":  [
+
+                                                                                                             ],
+                                                                                                  "stderr":  [
+
+                                                                                                             ],
+                                                                                                  "retry":  0,
+                                                                                                  "startTime":  "2026-12-11T18:42:14.819Z",
+                                                                                                  "annotations":  [
+
+                                                                                                                  ],
+                                                                                                  "attachments":  [
+                                                                                                                      {
+                                                                                                                          "name":  "screenshot",
+                                                                                                                          "contentType":  "image/png",
+                                                                                                                          "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-36a1e--y-rechazo-de-cantidad-cero-chromium\\test-finished-1.png"
+                                                                                                                      }
+                                                                                                                  ]
+                                                                                              }
+                                                                                          ],
+                                                                              "status":  "expected"
+                                                                          }
+                                                                      ],
+                                                            "id":  "7d8adf61b4f57af147f5-f8a8bfedaeacbf83b96c",
+                                                            "file":  "inventario/CN-INV.spec.ts",
+                                                            "line":  37,
+                                                            "column":  3
+                                                        },
+                                                        {
+                                                            "title":  "CN-INV-03 · Kardex Valorizado: control cuando el rango de fechas está invertido vs válido",
+                                                            "ok":  true,
+                                                            "tags":  [
+
+                                                                     ],
+                                                            "tests":  [
+                                                                          {
+                                                                              "timeout":  90000,
+                                                                              "annotations":  [
+
+                                                                                              ],
+                                                                              "expectedStatus":  "passed",
+                                                                              "projectId":  "chromium",
+                                                                              "projectName":  "chromium",
+                                                                              "results":  [
+                                                                                              {
+                                                                                                  "workerIndex":  1,
+                                                                                                  "parallelIndex":  0,
+                                                                                                  "status":  "passed",
+                                                                                                  "duration":  25112,
+                                                                                                  "errors":  [
+
+                                                                                                             ],
+                                                                                                  "stdout":  [
+
+                                                                                                             ],
+                                                                                                  "stderr":  [
+
+                                                                                                             ],
+                                                                                                  "retry":  0,
+                                                                                                  "startTime":  "2026-12-11T18:42:41.502Z",
+                                                                                                  "annotations":  [
+
+                                                                                                                  ],
+                                                                                                  "attachments":  [
+                                                                                                                      {
+                                                                                                                          "name":  "screenshot",
+                                                                                                                          "contentType":  "image/png",
+                                                                                                                          "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-ac93d-as-está-invertido-vs-válido-chromium\\test-finished-1.png"
+                                                                                                                      }
+                                                                                                                  ]
+                                                                                              }
+                                                                                          ],
+                                                                              "status":  "expected"
+                                                                          }
+                                                                      ],
+                                                            "id":  "7d8adf61b4f57af147f5-a5c5964b4d7dfdfb825d",
+                                                            "file":  "inventario/CN-INV.spec.ts",
+                                                            "line":  60,
+                                                            "column":  3
+                                                        },
+                                                        {
+                                                            "title":  "CN-INV-04 · Configuración de Costeo: Simulador What-If sin NaN ante salida cero y excedente",
+                                                            "ok":  true,
+                                                            "tags":  [
+
+                                                                     ],
+                                                            "tests":  [
+                                                                          {
+                                                                              "timeout":  90000,
+                                                                              "annotations":  [
+
+                                                                                              ],
+                                                                              "expectedStatus":  "passed",
+                                                                              "projectId":  "chromium",
+                                                                              "projectName":  "chromium",
+                                                                              "results":  [
+                                                                                              {
+                                                                                                  "workerIndex":  1,
+                                                                                                  "parallelIndex":  0,
+                                                                                                  "status":  "passed",
+                                                                                                  "duration":  27972,
+                                                                                                  "errors":  [
+
+                                                                                                             ],
+                                                                                                  "stdout":  [
+
+                                                                                                             ],
+                                                                                                  "stderr":  [
+
+                                                                                                             ],
+                                                                                                  "retry":  0,
+                                                                                                  "startTime":  "2026-12-11T18:43:06.745Z",
+                                                                                                  "annotations":  [
+
+                                                                                                                  ],
+                                                                                                  "attachments":  [
+                                                                                                                      {
+                                                                                                                          "name":  "screenshot",
+                                                                                                                          "contentType":  "image/png",
+                                                                                                                          "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-65549-nte-salida-cero-y-excedente-chromium\\test-finished-1.png"
+                                                                                                                      }
+                                                                                                                  ]
+                                                                                              }
+                                                                                          ],
+                                                                              "status":  "expected"
+                                                                          }
+                                                                      ],
+                                                            "id":  "7d8adf61b4f57af147f5-88f449bc1dca9b4e3b27",
+                                                            "file":  "inventario/CN-INV.spec.ts",
+                                                            "line":  79,
+                                                            "column":  3
+                                                        },
+                                                        {
+                                                            "title":  "CN-INV-05 · Mantenedores SUNAT: bloqueo de Marca y Categoría con nombre vacío",
+                                                            "ok":  true,
+                                                            "tags":  [
+
+                                                                     ],
+                                                            "tests":  [
+                                                                          {
+                                                                              "timeout":  90000,
+                                                                              "annotations":  [
+
+                                                                                              ],
+                                                                              "expectedStatus":  "passed",
+                                                                              "projectId":  "chromium",
+                                                                              "projectName":  "chromium",
+                                                                              "results":  [
+                                                                                              {
+                                                                                                  "workerIndex":  1,
+                                                                                                  "parallelIndex":  0,
+                                                                                                  "status":  "passed",
+                                                                                                  "duration":  31187,
+                                                                                                  "errors":  [
+
+                                                                                                             ],
+                                                                                                  "stdout":  [
+
+                                                                                                             ],
+                                                                                                  "stderr":  [
+
+                                                                                                             ],
+                                                                                                  "retry":  0,
+                                                                                                  "startTime":  "2026-12-11T18:43:34.777Z",
+                                                                                                  "annotations":  [
+
+                                                                                                                  ],
+                                                                                                  "attachments":  [
+                                                                                                                      {
+                                                                                                                          "name":  "screenshot",
+                                                                                                                          "contentType":  "image/png",
+                                                                                                                          "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-da2ec--Categoría-con-nombre-vacío-chromium\\test-finished-1.png"
+                                                                                                                      }
+                                                                                                                  ]
+                                                                                              }
+                                                                                          ],
+                                                                              "status":  "expected"
+                                                                          }
+                                                                      ],
+                                                            "id":  "7d8adf61b4f57af147f5-7ff7547bc58a89081af3",
+                                                            "file":  "inventario/CN-INV.spec.ts",
+                                                            "line":  96,
+                                                            "column":  3
+                                                        },
+                                                        {
+                                                            "title":  "CN-INV-06 · Saldo Inicial (Op. 16): rechazo de carga sin documento ni cantidad válida",
+                                                            "ok":  true,
+                                                            "tags":  [
+
+                                                                     ],
+                                                            "tests":  [
+                                                                          {
+                                                                              "timeout":  90000,
+                                                                              "annotations":  [
+
+                                                                                              ],
+                                                                              "expectedStatus":  "passed",
+                                                                              "projectId":  "chromium",
+                                                                              "projectName":  "chromium",
+                                                                              "results":  [
+                                                                                              {
+                                                                                                  "workerIndex":  1,
+                                                                                                  "parallelIndex":  0,
+                                                                                                  "status":  "passed",
+                                                                                                  "duration":  41553,
+                                                                                                  "errors":  [
+
+                                                                                                             ],
+                                                                                                  "stdout":  [
+
+                                                                                                             ],
+                                                                                                  "stderr":  [
+
+                                                                                                             ],
+                                                                                                  "retry":  0,
+                                                                                                  "startTime":  "2026-12-11T18:44:06.007Z",
+                                                                                                  "annotations":  [
+
+                                                                                                                  ],
+                                                                                                  "attachments":  [
+                                                                                                                      {
+                                                                                                                          "name":  "screenshot",
+                                                                                                                          "contentType":  "image/png",
+                                                                                                                          "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-00a96-ocumento-ni-cantidad-válida-chromium\\test-finished-1.png"
+                                                                                                                      }
+                                                                                                                  ]
+                                                                                              }
+                                                                                          ],
+                                                                              "status":  "expected"
+                                                                          }
+                                                                      ],
+                                                            "id":  "7d8adf61b4f57af147f5-a26bff0b34e878c98674",
+                                                            "file":  "inventario/CN-INV.spec.ts",
+                                                            "line":  110,
+                                                            "column":  3
+                                                        },
+                                                        {
+                                                            "title":  "CN-INV-07 · Transferencias entre Almacenes: bloqueo por envío sin producto o cantidad cero",
+                                                            "ok":  true,
+                                                            "tags":  [
+
+                                                                     ],
+                                                            "tests":  [
+                                                                          {
+                                                                              "timeout":  90000,
+                                                                              "annotations":  [
+
+                                                                                              ],
+                                                                              "expectedStatus":  "passed",
+                                                                              "projectId":  "chromium",
+                                                                              "projectName":  "chromium",
+                                                                              "results":  [
+                                                                                              {
+                                                                                                  "workerIndex":  1,
+                                                                                                  "parallelIndex":  0,
+                                                                                                  "status":  "passed",
+                                                                                                  "duration":  42337,
+                                                                                                  "errors":  [
+
+                                                                                                             ],
+                                                                                                  "stdout":  [
+
+                                                                                                             ],
+                                                                                                  "stderr":  [
+
+                                                                                                             ],
+                                                                                                  "retry":  0,
+                                                                                                  "startTime":  "2026-12-11T18:44:47.632Z",
+                                                                                                  "annotations":  [
+
+                                                                                                                  ],
+                                                                                                  "attachments":  [
+                                                                                                                      {
+                                                                                                                          "name":  "screenshot",
+                                                                                                                          "contentType":  "image/png",
+                                                                                                                          "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-c3ae1-in-producto-o-cantidad-cero-chromium\\test-finished-1.png"
+                                                                                                                      }
+                                                                                                                  ]
+                                                                                              }
+                                                                                          ],
+                                                                              "status":  "expected"
+                                                                          }
+                                                                      ],
+                                                            "id":  "7d8adf61b4f57af147f5-34ec5b8108e487ad4261",
+                                                            "file":  "inventario/CN-INV.spec.ts",
+                                                            "line":  128,
+                                                            "column":  3
+                                                        },
+                                                        {
+                                                            "title":  "CN-INV-08 · Ajustes y Toma Física (Op. 28): rechazo sin motivo ni conteo físico válido",
+                                                            "ok":  true,
+                                                            "tags":  [
+
+                                                                     ],
+                                                            "tests":  [
+                                                                          {
+                                                                              "timeout":  90000,
+                                                                              "annotations":  [
+
+                                                                                              ],
+                                                                              "expectedStatus":  "passed",
+                                                                              "projectId":  "chromium",
+                                                                              "projectName":  "chromium",
+                                                                              "results":  [
+                                                                                              {
+                                                                                                  "workerIndex":  1,
+                                                                                                  "parallelIndex":  0,
+                                                                                                  "status":  "passed",
+                                                                                                  "duration":  75481,
+                                                                                                  "errors":  [
+
+                                                                                                             ],
+                                                                                                  "stdout":  [
+
+                                                                                                             ],
+                                                                                                  "stderr":  [
+
+                                                                                                             ],
+                                                                                                  "retry":  0,
+                                                                                                  "startTime":  "2026-12-11T18:45:30.027Z",
+                                                                                                  "annotations":  [
+
+                                                                                                                  ],
+                                                                                                  "attachments":  [
+                                                                                                                      {
+                                                                                                                          "name":  "screenshot",
+                                                                                                                          "contentType":  "image/png",
+                                                                                                                          "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-cf964-ivo-ni-conteo-físico-válido-chromium\\test-finished-1.png"
+                                                                                                                      }
+                                                                                                                  ]
+                                                                                              }
+                                                                                          ],
+                                                                              "status":  "expected"
+                                                                          }
+                                                                      ],
+                                                            "id":  "7d8adf61b4f57af147f5-cf70f9cd792b430d1eac",
+                                                            "file":  "inventario/CN-INV.spec.ts",
+                                                            "line":  146,
+                                                            "column":  3
+                                                        }
+                                                    ]
+                                      }
+                                  ]
+                   }
+               ],
+    "stats":  {
+                  "expected":  8,
+                  "unexpected":  0
+              }
+}
