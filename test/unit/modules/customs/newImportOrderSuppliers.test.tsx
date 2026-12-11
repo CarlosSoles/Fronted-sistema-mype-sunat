@@ -11,6 +11,13 @@ vi.mock('@/modules/customs/services/masterDataApi', () => ({
     getCurrencies: vi.fn(),
     getCountries: vi.fn().mockResolvedValue([]),
     getPorts: vi.fn().mockResolvedValue([]),
+    getIncoterms: vi.fn().mockResolvedValue([]),
+  },
+}));
+vi.mock('@/modules/inventory/services/inventoryApi', () => ({
+  inventoryApi: {
+    getStockBalances: vi.fn().mockResolvedValue({ balances: [] }),
+    getAllProducts: vi.fn().mockResolvedValue([]),
   },
 }));
 afterEach(() => { cleanup(); vi.resetAllMocks(); });

@@ -48,6 +48,9 @@ vi.mock('../../../../src/modules/customs/services/catalogsApi', () => ({
       { code: '118', name: 'Marítima del Callao' },
       { code: '235', name: 'Aérea del Callao' },
     ]),
+    getAuthorizedBanks: vi.fn().mockResolvedValue([
+      { code: '002', name: 'BCP', shortName: 'BCP' },
+    ]),
     getTppsRate: () => 0.75,
   },
 }));
