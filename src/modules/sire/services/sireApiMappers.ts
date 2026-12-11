@@ -154,8 +154,8 @@ export const isPeriodosStatusResponse = (value: unknown): value is SirePeriodosS
   isOptionalString(value.message) &&
   isOptionalString(value.error) &&
   (value.errorCode === undefined || value.errorCode === null || isString(value.errorCode)) &&
-  (value.createdAt === undefined || isString(value.createdAt)) &&
-  (value.completedAt === undefined || isString(value.completedAt));
+  (value.createdAt === undefined || value.createdAt === null || isString(value.createdAt)) &&
+  (value.completedAt === undefined || value.completedAt === null || isString(value.completedAt));
 
 /** Estado normalizado que consume la pantalla. */
 export const mapPeriodosStatus = (response: SirePeriodosStatusResponse): SirePeriodosStatus => ({

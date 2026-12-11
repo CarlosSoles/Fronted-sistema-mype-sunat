@@ -165,6 +165,26 @@ describe('sireApi.getPeriodosStatus', () => {
     });
   });
 
+  it('acepta PENDING con completedAt null del backend', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: vi.fn().mockResolvedValue({
+        messageId: 'msg-123',
+        status: 'PENDING',
+        bookCode,
+        createdAt: '2026-12-10T00:00:00.000Z',
+        completedAt: null,
+      }),
+    }));
+
+    await expect(sireApi.getPeriodosStatus('msg-123')).resolves.toMatchObject({
+      status: 'PENDING',
+      messageId: 'msg-123',
+      bookCode,
+    });
+  });
+
   it('rechaza estados o resultados con formato inválido', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,

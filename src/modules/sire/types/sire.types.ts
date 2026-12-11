@@ -299,8 +299,8 @@ export interface SirePeriodosStatusResponse {
   error?: string;
   errorCode?: string | null;
   bookCode?: string;
-  createdAt?: string;
-  completedAt?: string;
+  createdAt?: string | null;
+  completedAt?: string | null;
 }
 
 /** Estado normalizado que consume la pantalla. */
