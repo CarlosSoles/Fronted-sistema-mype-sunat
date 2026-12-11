@@ -1,0 +1,52 @@
+﻿{
+    "title":  "CN-IMP-06 · Pedido al Exterior (OC): bloqueo de envío vacío y validación de país extranjero",
+    "ok":  true,
+    "tags":  [
+
+             ],
+    "tests":  [
+                  {
+                      "timeout":  90000,
+                      "annotations":  [
+
+                                      ],
+                      "expectedStatus":  "passed",
+                      "projectId":  "chromium",
+                      "projectName":  "chromium",
+                      "results":  [
+                                      {
+                                          "workerIndex":  0,
+                                          "parallelIndex":  0,
+                                          "status":  "passed",
+                                          "duration":  39117,
+                                          "errors":  [
+
+                                                     ],
+                                          "stdout":  [
+
+                                                     ],
+                                          "stderr":  [
+
+                                                     ],
+                                          "retry":  0,
+                                          "startTime":  "2026-12-11T18:38:31.046Z",
+                                          "annotations":  [
+
+                                                          ],
+                                          "attachments":  [
+                                                              {
+                                                                  "name":  "screenshot",
+                                                                  "contentType":  "image/png",
+                                                                  "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\importaciones-CN-IMP-Caja--e6c07-lidación-de-país-extranjero-chromium\\test-finished-1.png"
+                                                              }
+                                                          ]
+                                      }
+                                  ],
+                      "status":  "expected"
+                  }
+              ],
+    "id":  "dff8a9bfbcb11fd0cb42-46f6186fc5b40954375b",
+    "file":  "importaciones/CN-IMP.spec.ts",
+    "line":  129,
+    "column":  3
+}

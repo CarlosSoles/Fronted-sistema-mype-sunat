@@ -1,0 +1,52 @@
+﻿{
+    "title":  "CN-INV-03 · Kardex Valorizado: control cuando el rango de fechas está invertido vs válido",
+    "ok":  true,
+    "tags":  [
+
+             ],
+    "tests":  [
+                  {
+                      "timeout":  90000,
+                      "annotations":  [
+
+                                      ],
+                      "expectedStatus":  "passed",
+                      "projectId":  "chromium",
+                      "projectName":  "chromium",
+                      "results":  [
+                                      {
+                                          "workerIndex":  1,
+                                          "parallelIndex":  0,
+                                          "status":  "passed",
+                                          "duration":  25112,
+                                          "errors":  [
+
+                                                     ],
+                                          "stdout":  [
+
+                                                     ],
+                                          "stderr":  [
+
+                                                     ],
+                                          "retry":  0,
+                                          "startTime":  "2026-12-11T18:42:41.502Z",
+                                          "annotations":  [
+
+                                                          ],
+                                          "attachments":  [
+                                                              {
+                                                                  "name":  "screenshot",
+                                                                  "contentType":  "image/png",
+                                                                  "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-ac93d-as-está-invertido-vs-válido-chromium\\test-finished-1.png"
+                                                              }
+                                                          ]
+                                      }
+                                  ],
+                      "status":  "expected"
+                  }
+              ],
+    "id":  "7d8adf61b4f57af147f5-a5c5964b4d7dfdfb825d",
+    "file":  "inventario/CN-INV.spec.ts",
+    "line":  60,
+    "column":  3
+}

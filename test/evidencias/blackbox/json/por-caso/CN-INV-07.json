@@ -1,0 +1,52 @@
+﻿{
+    "title":  "CN-INV-07 · Transferencias entre Almacenes: bloqueo por envío sin producto o cantidad cero",
+    "ok":  true,
+    "tags":  [
+
+             ],
+    "tests":  [
+                  {
+                      "timeout":  90000,
+                      "annotations":  [
+
+                                      ],
+                      "expectedStatus":  "passed",
+                      "projectId":  "chromium",
+                      "projectName":  "chromium",
+                      "results":  [
+                                      {
+                                          "workerIndex":  1,
+                                          "parallelIndex":  0,
+                                          "status":  "passed",
+                                          "duration":  42337,
+                                          "errors":  [
+
+                                                     ],
+                                          "stdout":  [
+
+                                                     ],
+                                          "stderr":  [
+
+                                                     ],
+                                          "retry":  0,
+                                          "startTime":  "2026-12-11T18:44:47.632Z",
+                                          "annotations":  [
+
+                                                          ],
+                                          "attachments":  [
+                                                              {
+                                                                  "name":  "screenshot",
+                                                                  "contentType":  "image/png",
+                                                                  "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\inventario-CN-INV-Caja-Neg-c3ae1-in-producto-o-cantidad-cero-chromium\\test-finished-1.png"
+                                                              }
+                                                          ]
+                                      }
+                                  ],
+                      "status":  "expected"
+                  }
+              ],
+    "id":  "7d8adf61b4f57af147f5-34ec5b8108e487ad4261",
+    "file":  "inventario/CN-INV.spec.ts",
+    "line":  128,
+    "column":  3
+}

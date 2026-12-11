@@ -1,0 +1,52 @@
+﻿{
+    "title":  "CN-IMP-08 · Despacho DAM y Liquidación CDA: búsqueda con N° DAM inválido y control sin NaN",
+    "ok":  true,
+    "tags":  [
+
+             ],
+    "tests":  [
+                  {
+                      "timeout":  90000,
+                      "annotations":  [
+
+                                      ],
+                      "expectedStatus":  "passed",
+                      "projectId":  "chromium",
+                      "projectName":  "chromium",
+                      "results":  [
+                                      {
+                                          "workerIndex":  0,
+                                          "parallelIndex":  0,
+                                          "status":  "passed",
+                                          "duration":  17184,
+                                          "errors":  [
+
+                                                     ],
+                                          "stdout":  [
+
+                                                     ],
+                                          "stderr":  [
+
+                                                     ],
+                                          "retry":  0,
+                                          "startTime":  "2026-12-11T18:47:36.027Z",
+                                          "annotations":  [
+
+                                                          ],
+                                          "attachments":  [
+                                                              {
+                                                                  "name":  "screenshot",
+                                                                  "contentType":  "image/png",
+                                                                  "path":  "C:\\Users\\Carlos Ahumada Soles\\OneDrive\\Documentos\\taller-integrador\\Fronted-sistema-mype-sunat\\test\\evidencias\\blackbox\\ejecuciones\\importaciones-CN-IMP-Caja--25482--inválido-y-control-sin-NaN-chromium\\test-finished-1.png"
+                                                              }
+                                                          ]
+                                      }
+                                  ],
+                      "status":  "expected"
+                  }
+              ],
+    "id":  "dff8a9bfbcb11fd0cb42-5fe08b3c632789f0ead0",
+    "file":  "importaciones/CN-IMP.spec.ts",
+    "line":  158,
+    "column":  3
+}
