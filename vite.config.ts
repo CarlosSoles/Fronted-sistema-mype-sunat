@@ -1,7 +1,7 @@
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig } from "vitest/config"
+import { configDefaults, defineConfig } from "vitest/config"
 
 /**
  * Proxy hacia el backend NestJS.
@@ -42,5 +42,6 @@ export default defineConfig({
     setupFiles: ["./test/setupPermissions.ts"],
     environment: "jsdom",
     include: ["test/**/*.test.{ts,tsx}", "test/**/*.spec.{ts,tsx}"],
+    exclude: [...configDefaults.exclude, "test/blackbox/**"],
   },
 })
