@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-08",
+  "titulo": "CN-CON-08 · Libros PLE: tramas disponibles y validación previa",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 229,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 9727,
+      "startTime": "2026-12-12T05:25:19.664Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-bbf10-onibles-y-validación-previa-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

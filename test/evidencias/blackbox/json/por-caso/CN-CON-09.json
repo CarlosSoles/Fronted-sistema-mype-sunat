@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-09",
+  "titulo": "CN-CON-09 · Plan de cuentas: alta con datos incompletos y código ya ocupado",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 249,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 11208,
+      "startTime": "2026-12-12T05:25:29.407Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-f9e55-mpletos-y-código-ya-ocupado-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

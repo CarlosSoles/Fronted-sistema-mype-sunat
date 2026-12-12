@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-06",
+  "titulo": "CN-CON-06 · Períodos: cierre directo y reapertura que exige motivo",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 161,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 8585,
+      "startTime": "2026-12-12T05:25:02.788Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-14196-reapertura-que-exige-motivo-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-05",
+  "titulo": "CN-CON-05 · Balance de Comprobación: período sin asientos y diferencia cero",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 140,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 7473,
+      "startTime": "2026-12-12T05:24:55.291Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-7bdf8--asientos-y-diferencia-cero-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

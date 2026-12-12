@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-02",
+  "titulo": "CN-CON-02 · Asiento manual: el selector solo ofrece cuentas imputables",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 61,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 9014,
+      "startTime": "2026-12-12T05:24:29.746Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-b9c42-o-ofrece-cuentas-imputables-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

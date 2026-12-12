@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-03",
+  "titulo": "CN-CON-03 · Libro Diario: búsqueda inexistente y rango de fechas invertido",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 89,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 8702,
+      "startTime": "2026-12-12T05:24:38.792Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-588fa-y-rango-de-fechas-invertido-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

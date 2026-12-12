@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-07",
+  "titulo": "CN-CON-07 · Reglas: la receta descuadrada se marca y no se guarda sin cuenta",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 205,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 8256,
+      "startTime": "2026-12-12T05:25:11.387Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-48eca-a-y-no-se-guarda-sin-cuenta-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

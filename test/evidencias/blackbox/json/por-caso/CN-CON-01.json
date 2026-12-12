@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-01",
+  "titulo": "CN-CON-01 · Asiento manual: campos vacíos, descuadre y valores negativos",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 18,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 10285,
+      "startTime": "2026-12-12T05:24:19.273Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-bbe81-scuadre-y-valores-negativos-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

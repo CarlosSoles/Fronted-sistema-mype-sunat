@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-04",
+  "titulo": "CN-CON-04 · Libro Mayor: sin cuenta elegida y rango invertido",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 113,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 7763,
+      "startTime": "2026-12-12T05:24:47.509Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-09502-a-elegida-y-rango-invertido-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

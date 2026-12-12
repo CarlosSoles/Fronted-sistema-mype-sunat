@@ -1,0 +1,17 @@
+{
+  "escenario": "CN-CON-10",
+  "titulo": "CN-CON-10 · Auditoría: simulación de regularización sin escribir datos",
+  "archivo": "contabilidad/CN-CON.spec.ts",
+  "linea": 278,
+  "resultados": [
+    {
+      "status": "passed",
+      "durationMs": 9701,
+      "startTime": "2026-12-12T05:25:40.632Z",
+      "errors": [],
+      "attachments": [
+        "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-26363-rización-sin-escribir-datos-chromium\\test-finished-1.png"
+      ]
+    }
+  ]
+}

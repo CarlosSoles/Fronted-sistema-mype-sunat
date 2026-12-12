@@ -1,0 +1,181 @@
+{
+  "modulo": "Contabilidad",
+  "escenarios": 10,
+  "casos": [
+    {
+      "escenario": "CN-CON-01",
+      "titulo": "CN-CON-01 · Asiento manual: campos vacíos, descuadre y valores negativos",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 18,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 10285,
+          "startTime": "2026-12-12T05:24:19.273Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-bbe81-scuadre-y-valores-negativos-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    },
+    {
+      "escenario": "CN-CON-02",
+      "titulo": "CN-CON-02 · Asiento manual: el selector solo ofrece cuentas imputables",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 61,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 9014,
+          "startTime": "2026-12-12T05:24:29.746Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-b9c42-o-ofrece-cuentas-imputables-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    },
+    {
+      "escenario": "CN-CON-03",
+      "titulo": "CN-CON-03 · Libro Diario: búsqueda inexistente y rango de fechas invertido",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 89,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 8702,
+          "startTime": "2026-12-12T05:24:38.792Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-588fa-y-rango-de-fechas-invertido-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    },
+    {
+      "escenario": "CN-CON-04",
+      "titulo": "CN-CON-04 · Libro Mayor: sin cuenta elegida y rango invertido",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 113,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 7763,
+          "startTime": "2026-12-12T05:24:47.509Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-09502-a-elegida-y-rango-invertido-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    },
+    {
+      "escenario": "CN-CON-05",
+      "titulo": "CN-CON-05 · Balance de Comprobación: período sin asientos y diferencia cero",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 140,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 7473,
+          "startTime": "2026-12-12T05:24:55.291Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-7bdf8--asientos-y-diferencia-cero-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    },
+    {
+      "escenario": "CN-CON-06",
+      "titulo": "CN-CON-06 · Períodos: cierre directo y reapertura que exige motivo",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 161,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 8585,
+          "startTime": "2026-12-12T05:25:02.788Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-14196-reapertura-que-exige-motivo-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    },
+    {
+      "escenario": "CN-CON-07",
+      "titulo": "CN-CON-07 · Reglas: la receta descuadrada se marca y no se guarda sin cuenta",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 205,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 8256,
+          "startTime": "2026-12-12T05:25:11.387Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-48eca-a-y-no-se-guarda-sin-cuenta-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    },
+    {
+      "escenario": "CN-CON-08",
+      "titulo": "CN-CON-08 · Libros PLE: tramas disponibles y validación previa",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 229,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 9727,
+          "startTime": "2026-12-12T05:25:19.664Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-bbf10-onibles-y-validación-previa-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    },
+    {
+      "escenario": "CN-CON-09",
+      "titulo": "CN-CON-09 · Plan de cuentas: alta con datos incompletos y código ya ocupado",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 249,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 11208,
+          "startTime": "2026-12-12T05:25:29.407Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-f9e55-mpletos-y-código-ya-ocupado-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    },
+    {
+      "escenario": "CN-CON-10",
+      "titulo": "CN-CON-10 · Auditoría: simulación de regularización sin escribir datos",
+      "archivo": "contabilidad/CN-CON.spec.ts",
+      "linea": 278,
+      "resultados": [
+        {
+          "status": "passed",
+          "durationMs": 9701,
+          "startTime": "2026-12-12T05:25:40.632Z",
+          "errors": [],
+          "attachments": [
+            "C:\\Taller\\frontend\\test\\evidencias\\blackbox\\ejecuciones\\contabilidad-CN-CON-Caja-N-26363-rización-sin-escribir-datos-chromium\\test-finished-1.png"
+          ]
+        }
+      ]
+    }
+  ],
+  "configuracion": {
+    "baseURL": "https://sync-sunat.pages.dev",
+    "navegador": "Chromium headless",
+    "capturas": "test/evidencias/blackbox/capturas"
+  }
+}
