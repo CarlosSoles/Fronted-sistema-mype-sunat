@@ -20,7 +20,7 @@ afterEach(() => cleanup());
  * La guía contable es documentación viva: debe explicar los asientos reales que
  * genera el sistema, con las cuentas que usa, y permitir simular un importe.
  */
-describe('AccountingGuidePage', () => {
+describe('CP-CON-12-FE-03 | Guía contable', () => {
   const montar = () => {
     const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(

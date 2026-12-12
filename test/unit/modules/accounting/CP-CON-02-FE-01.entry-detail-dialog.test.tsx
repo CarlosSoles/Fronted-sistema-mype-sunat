@@ -23,7 +23,7 @@ const ASIENTO: EntryDetail = {
 
 afterEach(() => cleanup());
 
-describe('EntryDetailDialog', () => {
+describe('CP-CON-02-FE-01 | Detalle del asiento contable', () => {
   it('muestra las líneas reales y los totales del asiento', () => {
     render(<EntryDetailDialog entry={ASIENTO} open onOpenChange={vi.fn()} />);
 
