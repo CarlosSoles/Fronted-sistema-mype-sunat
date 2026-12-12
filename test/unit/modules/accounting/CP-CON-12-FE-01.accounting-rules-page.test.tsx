@@ -21,7 +21,9 @@ const montar = () => {
   );
 };
 
-const regla = (orden: number, lado: 'DEBE' | 'HABER', cuenta: string, base: string) => ({
+// La pantalla usa `process_code-id` como clave de fila, así que el id es obligatorio.
+const regla = (id: string, orden: number, lado: 'DEBE' | 'HABER', cuenta: string, base: string) => ({
+  id,
   process_code: 'COMPRA',
   document_type: '*',
   line_order: orden,
@@ -40,9 +42,9 @@ const regla = (orden: number, lado: 'DEBE' | 'HABER', cuenta: string, base: stri
 describe('CP-CON-12-FE-01 | Reglas de contabilización', () => {
   it('CP-CON-12-FE-01-01 | Escenario principal: un proceso cuadrado muestra su marca', async () => {
     vi.spyOn(accountingApi, 'getRules').mockResolvedValue([
-      regla(1, 'DEBE', '60111', 'BASE_SIN_IGV'),
-      regla(2, 'DEBE', '40111', 'IGV'),
-      regla(3, 'HABER', '42121', 'TOTAL_CON_IGV'),
+      regla('r1', 1, 'DEBE', '60111', 'BASE_SIN_IGV'),
+      regla('r2', 2, 'DEBE', '40111', 'IGV'),
+      regla('r3', 3, 'HABER', '42121', 'TOTAL_CON_IGV'),
     ] as never);
     vi.spyOn(accountingApi, 'getAccounts').mockResolvedValue([]);
 
@@ -54,9 +56,9 @@ describe('CP-CON-12-FE-01 | Reglas de contabilización', () => {
 
   it('CP-CON-12-FE-01-02 | Escenario alternativo: lista las líneas del proceso', async () => {
     vi.spyOn(accountingApi, 'getRules').mockResolvedValue([
-      regla(1, 'DEBE', '60111', 'BASE_SIN_IGV'),
-      regla(2, 'DEBE', '40111', 'IGV'),
-      regla(3, 'HABER', '42121', 'TOTAL_CON_IGV'),
+      regla('r1', 1, 'DEBE', '60111', 'BASE_SIN_IGV'),
+      regla('r2', 2, 'DEBE', '40111', 'IGV'),
+      regla('r3', 3, 'HABER', '42121', 'TOTAL_CON_IGV'),
     ] as never);
     vi.spyOn(accountingApi, 'getAccounts').mockResolvedValue([]);
 
