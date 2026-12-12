@@ -21,7 +21,7 @@ const montar = () => {
   );
 };
 
-describe('Balance de Comprobación', () => {
+describe('CP-CON-06-FE-01 | Balance de comprobación', () => {
   it('muestra saldo inicial, debe, haber y saldo final con sus totales', async () => {
     vi.spyOn(accountingApi, 'getTrialBalance').mockResolvedValue({
       period: '2026-11',
