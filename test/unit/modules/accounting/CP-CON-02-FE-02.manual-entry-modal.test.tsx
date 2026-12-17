@@ -15,6 +15,7 @@ const montar = (open = true) => {
     <QueryClientProvider client={cliente}>
       <ManualEntryModal
         open={open}
+        period="2026-11"
         onClose={() => undefined}
         onSaved={() => undefined}
         proximoNumero={() => 'AS/2026/11/0208'}

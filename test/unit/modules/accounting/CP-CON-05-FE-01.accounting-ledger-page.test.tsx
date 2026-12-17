@@ -45,9 +45,7 @@ describe('CP-CON-05-FE-01 | Libro Mayor', () => {
       { code: '101', name: 'Caja', element: 'Activo', nature: 'Deudora', parentCode: null, level: 3, isActive: true },
       { code: '1041', name: 'Cuentas corrientes operativas', element: 'Activo', nature: 'Deudora', parentCode: '104', level: 4, isActive: true },
     ]);
-    vi.spyOn(accountingApi, 'getAccountsWithMovements').mockResolvedValue([
-      { code: '101', name: 'Caja', movements: 14 },
-    ]);
+    vi.spyOn(accountingApi, 'getAccountsWithMovements').mockResolvedValue(['101']);
 
     montar();
 
