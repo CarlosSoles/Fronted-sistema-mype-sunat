@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { InventoryProductSearchSelect } from '@/modules/invoices/components/InventoryProductSearchSelect';
+import { productosDesdeStocks } from '@/modules/invoices/services/inventoryProductsApi';
 import type { ProductoBuscado } from '@/modules/invoices/lib/invoiceSearch';
 
 afterEach(cleanup);
@@ -191,5 +192,70 @@ describe('InventoryProductSearchSelect', () => {
     expect(
       screen.getByText('Ningún producto coincide. Puede escribirlo a mano en la línea.'),
     ).toBeTruthy();
+  });
+
+  it('despliega los 29 vendibles tras mapear la respuesta real de 40 productos de /invoices/products', async () => {
+    const user = userEvent.setup();
+    const balances = [
+      ...Array.from({ length: 29 }, (_, i) => ({
+        activo: true,
+        sku: `PROD-${String(i + 1).padStart(3, '0')}`,
+        description: `Producto vendible ${i + 1}`,
+        sunatUnitCode: 'NIU',
+        taxAffectation: '10',
+        currentStock: i + 1,
+        salePrice: 10 + i,
+        vendible: true,
+        hasDetraction: false,
+        detractionCode: null,
+        detractionRate: null,
+        discountRate: 0,
+        motivo: null,
+      })),
+      ...Array.from({ length: 11 }, (_, i) => ({
+        activo: true,
+        sku: `NOVEND-${String(i + 1).padStart(3, '0')}`,
+        description: `Producto no vendible ${i + 1}`,
+        sunatUnitCode: 'NIU',
+        taxAffectation: '10',
+        currentStock: 0,
+        salePrice: null,
+        vendible: false,
+        hasDetraction: false,
+        detractionCode: null,
+        detractionRate: null,
+        discountRate: 0,
+        motivo: 'sin precio de venta configurado',
+      })),
+    ];
+
+    const productos = productosDesdeStocks({ balances });
+    expect(productos).toHaveLength(29);
+
+    render(
+      <InventoryProductSearchSelect productos={productos} onElegir={vi.fn()} />,
+    );
+
+    const input = screen.getByRole('combobox', { name: 'Buscar producto' });
+    await user.click(input);
+
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByRole('option')).toHaveLength(29);
+    expect(screen.getByText('PROD-001 · Producto vendible 1')).toBeTruthy();
+    expect(screen.queryByText(/NOVEND-/)).toBeNull();
+
+    await user.keyboard('{Escape}');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.focus(input);
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByRole('option')).toHaveLength(29);
+
+    await user.keyboard('{Escape}');
+    expect(input.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.keyDown(input, { key: 'ArrowDown' });
+    expect(input.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByRole('option')).toHaveLength(29);
   });
 });
