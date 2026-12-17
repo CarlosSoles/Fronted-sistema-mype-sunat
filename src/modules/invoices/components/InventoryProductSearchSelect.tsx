@@ -28,7 +28,7 @@ const LIMITE_INICIAL = 50;
 
 /** Formatea un importe con dos decimales. */
 const soles = (valor: number): string =>
-  `S/ ${valor.toLocaleString('es-PE', {
+  `S/ ${(Number.isFinite(Number(valor)) ? Number(valor) : 0).toLocaleString('es-PE', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;
@@ -75,10 +75,8 @@ export const InventoryProductSearchSelect = ({
       }
     };
     document.addEventListener('mousedown', alClicFuera);
-    document.addEventListener('click', alClicFuera);
     return () => {
       document.removeEventListener('mousedown', alClicFuera);
-      document.removeEventListener('click', alClicFuera);
     };
   }, [abierto]);
 

@@ -771,7 +771,7 @@ export function InvoiceEmissionForm({ soloNotas = false }: { soloNotas?: boolean
               </div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="overflow-visible">
             <CardHeader><CardTitle className="text-base">Detalle de bienes y servicios</CardTitle></CardHeader>
             <CardContent className="min-w-0 space-y-4">
               <InvoiceItemsGrid esNota={esNota} cantidadesMaximas={tipo === '07' ? limitesNota(items, notaEmision.saldoNota.data?.cantidades_pendientes, nota.motivoCodigo, notaEmision.saldoNota.data?.motivos_totales).maximos : undefined} mostrarErrores={feedback.enviado} codigoSoloCatalogo tipo={tipo} catalogoEstado={catalogoEstado}
