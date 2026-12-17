@@ -74,18 +74,3 @@ export const formatDateTimeToPeru = (isoDateString: string | Date | null | undef
     hour12: false,
   }).format(date);
 };
-
-/**
- * Validador sintáctico simple para número de RUC peruano (11 dígitos, inicia con 10, 15, 17 o 20).
- */
-export const isValidRuc = (ruc: string): boolean => {
-  const rucRegex = /^(10|15|17|20)\d{9}$/;
-  return rucRegex.test(ruc.trim());
-};
-
-/**
- * Validador para DNI peruano (8 dígitos numéricos).
- */
-export const isValidDni = (dni: string): boolean => {
-  return /^\d{8}$/.test(dni.trim());
-};

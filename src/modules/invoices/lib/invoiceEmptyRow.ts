@@ -15,18 +15,6 @@ export function colocarProductoEnFilaVacia(items: readonly ItemBorrador[], produ
     i === vacia ? { ...item, ...producto, clave: item.clave } : item);
 }
 
-/** Acción común de página y modal: reutilizar antes de añadir y dirigir el teclado. */
-export function agregarItemConBusqueda(
-  actualizar: (transformar: (items: readonly ItemBorrador[]) => readonly ItemBorrador[]) => void,
-  crear: () => ItemBorrador,
-  formulario: HTMLElement | null,
-): void {
-  actualizar(items => agregarFilaModal(items, crear));
-  const destino = formulario?.querySelector<HTMLElement>('[data-invoice-product-search], [data-invoice-product-status]');
-  destino?.focus();
-  destino?.scrollIntoView?.({ block: 'center' });
-}
-
 /** Atajo de emisión: dirige al catálogo sin crear líneas libres. */
 export function enfocarBusquedaProducto(formulario: HTMLElement | null): void {
   const destino = formulario?.querySelector<HTMLElement>('[data-invoice-product-search], [data-invoice-product-status]');

@@ -229,3 +229,28 @@ export const primeraLineaConError = (
   revision: RevisionGrilla,
 ): RevisionLinea | undefined =>
   revision.lineas.find((linea) => linea.gravedad === 'error');
+
+/**
+ * Máximo de unidades disponibles en almacén para cada línea en Emisión.
+ * Descuenta la cantidad válida pedida por otras líneas del mismo SKU.
+ * Devuelve `undefined` cuando es nota, servicio sin catálogo o stock desconocido.
+ */
+export const maximosStockPorLinea = (
+  items: readonly ItemBorrador[],
+  productos: readonly ProductoBuscado[],
+  esNota = false,
+): readonly (number | undefined)[] =>
+  items.map((item, indice) => {
+    if (esNota) return undefined;
+    const producto = productoDeLinea(item, productos);
+    if (!producto || producto.stock === undefined || !Number.isFinite(producto.stock)) {
+      return undefined;
+    }
+    const sku = producto.sku.trim().toUpperCase();
+    const enOtrasLineas = items.reduce((acc, otra, j) => {
+      if (j === indice) return acc;
+      if (otra.codigo?.trim().toUpperCase() !== sku) return acc;
+      return acc + (Number.isFinite(otra.cantidad) && otra.cantidad > 0 ? otra.cantidad : 0);
+    }, 0);
+    return Math.max(0, Math.round((producto.stock - enOtrasLineas) * 1000) / 1000);
+  });

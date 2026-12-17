@@ -80,15 +80,3 @@ export const changePasswordSchema = z
   });
 
 export type ChangePasswordFormData = z.infer<typeof changePasswordSchema>;
-
-/**
- * Esquema de edición de perfil.
- */
-export const updateProfileSchema = z.object({
-  fullName: z
-    .string()
-    .min(3, { message: 'El nombre completo debe tener al menos 3 caracteres' })
-    .max(150, { message: 'Máximo 150 caracteres' }),
-});
-
-export type UpdateProfileFormData = z.infer<typeof updateProfileSchema>;

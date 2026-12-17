@@ -6,7 +6,6 @@
  */
 import {
   PageField,
-  PageText,
   Select,
   SelectContent,
   SelectItem,
@@ -28,86 +27,10 @@ export interface CampoTextoProps {
   list?: string;
 }
 
-/** Input de texto/número con etiqueta, ayuda y error opcionales. */
-export const CampoTexto = ({
-  id,
-  label,
-  value,
-  onChange,
-  type = 'text',
-  placeholder,
-  error,
-  ayuda,
-  list,
-}: CampoTextoProps) => (
-  <PageField label={label} htmlFor={id}>
-    <input
-      id={id}
-      aria-invalid={Boolean(error)} aria-describedby={error ? `${id}-error` : undefined}
-      list={list}
-      type={type}
-      min={type === 'number' ? '0' : undefined}
-      className={CLASE_INPUT}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder={placeholder}
-    />
-    {ayuda && <PageText variant="caption">{ayuda}</PageText>}
-    {error && <PageText id={`${id}-error`} variant="error">{error}</PageText>}
-  </PageField>
-);
-
 export interface OpcionSelect<T extends string> {
   value: T;
   label: string;
 }
-
-
-/**
- * Input de fecha (`YYYY-MM-DD`) con etiqueta, ayuda y error.
- *
- * `CampoTexto` no sirve para esto: aceptar `type="date"` haría que cualquiera
- * de los campos de texto pudiera volverse un calendario sin que el `value` y el
- * `min`/`max` tengan sentido. Se separa para que el tope de la fecha de
- * emisión (no futura, no anterior al plazo del resumen) viva en un solo sitio.
- */
-export const CampoFecha = ({
-  id,
-  label,
-  value,
-  onChange,
-  min,
-  max,
-  ayuda,
-  error,
-  readOnly = false,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (valor: string) => void;
-  min?: string;
-  max?: string;
-  ayuda?: string;
-  error?: string;
-  readOnly?: boolean;
-}) => (
-  <PageField label={label} htmlFor={id}>
-    <input
-      id={id}
-      type="date"
-      min={min}
-      max={max}
-      className={CLASE_INPUT}
-      value={value}
-      readOnly={readOnly}
-      aria-describedby={ayuda ? `${id}-ayuda` : undefined}
-      onChange={(e) => { if (!readOnly) onChange(e.target.value); }}
-    />
-    {ayuda && <PageText id={`${id}-ayuda`} variant="caption">{ayuda}</PageText>}
-    {error && <PageText id={`${id}-error`} variant="error">{error}</PageText>}
-  </PageField>
-);
 
 export interface CampoSelectProps<T extends string> {
   id: string;

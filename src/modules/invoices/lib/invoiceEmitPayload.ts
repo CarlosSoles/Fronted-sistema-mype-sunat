@@ -36,14 +36,6 @@ export const CODIGO_AFECTACION: Record<AfectacionIgv, AfectacionGrilla> = {
   GRATUITA: '11',
 };
 
-/** Series por tipo de comprobante (catálogo del SEE). */
-export const SERIE_POR_TIPO: Record<string, string> = {
-  '01': 'F001',
-  '03': 'B001',
-  '07': 'FC01',
-  '08': 'FD01',
-};
-
 /** Redondeo a céntimos, para no colar flotantes en la regla 3319. */
 const aCentimos = (monto: number): number =>
   Math.round((monto + Number.EPSILON) * 100) / 100;

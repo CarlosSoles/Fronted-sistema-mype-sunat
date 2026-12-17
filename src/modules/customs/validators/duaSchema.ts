@@ -69,6 +69,3 @@ export const registerDuaSchema = z
       path: ['fob_value_usd'],
     }
   );
-
-export type RegisterDuaFormData = z.infer<typeof registerDuaSchema>;
-export type RegisterDuaItemFormData = z.infer<typeof registerDuaItemSchema>;

@@ -29,9 +29,90 @@ export function getApiRetryAfterMs(error: unknown, now = Date.now()): number {
 
 export interface ApiValidationErrorItem {
   field?: string;
+  property?: string;
   rule?: string;
-  message?: string;
+  reason?: string;
+  message?: unknown;
+  constraints?: Record<string, unknown>;
 }
+
+export interface ExtractedApiFieldError {
+  field?: string;
+  rule?: string;
+  message: string;
+}
+
+const formatValidationItem = (item: unknown): ExtractedApiFieldError | null => {
+  if (typeof item === 'string') {
+    const text = item.trim();
+    return text ? { message: text } : null;
+  }
+  if (typeof item !== 'object' || item === null) return null;
+
+  const v = item as ApiValidationErrorItem;
+  const field = typeof v.field === 'string' && v.field.trim()
+    ? v.field.trim()
+    : typeof v.property === 'string' && v.property.trim()
+      ? v.property.trim()
+      : undefined;
+  const rule = typeof v.rule === 'string' && v.rule.trim() ? v.rule.trim() : undefined;
+
+  if (typeof v.message === 'string' && v.message.trim()) {
+    return { field, rule, message: v.message.trim() };
+  }
+  if (Array.isArray(v.message)) {
+    const nested = v.message
+      .map((entry) => formatValidationItem(entry)?.message)
+      .filter((msg): msg is string => Boolean(msg));
+    if (nested.length > 0) return { field, rule, message: nested.join(' • ') };
+  }
+  if (v.constraints && typeof v.constraints === 'object') {
+    const constraintMessages = Object.values(v.constraints)
+      .filter((msg): msg is string => typeof msg === 'string' && msg.trim().length > 0)
+      .map((msg) => msg.trim());
+    if (constraintMessages.length > 0) {
+      return { field, rule, message: constraintMessages.join(' • ') };
+    }
+  }
+  if (typeof v.reason === 'string' && v.reason.trim()) {
+    return { field, rule, message: v.reason.trim() };
+  }
+  if (field) {
+    return { field, rule, message: `${field}: ${rule || 'inválido'}` };
+  }
+  return null;
+};
+
+export const extractApiFieldErrors = (error: unknown): ExtractedApiFieldError[] => {
+  if (!error || typeof error !== 'object') return [];
+  const data = (error as {
+    response?: {
+      data?: {
+        message?: unknown;
+        invalidParams?: unknown;
+        errors?: unknown;
+      };
+    };
+  }).response?.data;
+
+  const results: ExtractedApiFieldError[] = [];
+  const collect = (source: unknown) => {
+    if (Array.isArray(source)) {
+      for (const item of source) {
+        const parsed = formatValidationItem(item);
+        if (parsed) results.push(parsed);
+      }
+    } else if (source && typeof source === 'object') {
+      const parsed = formatValidationItem(source);
+      if (parsed) results.push(parsed);
+    }
+  };
+
+  collect(data?.message);
+  if (results.length === 0) collect(data?.invalidParams);
+  if (results.length === 0) collect(data?.errors);
+  return results;
+};
 
 export const extractApiErrorMessage = (
   error: unknown,
@@ -48,6 +129,7 @@ export const extractApiErrorMessage = (
         message?: unknown;
         detail?: unknown;
         invalidParams?: unknown;
+        errors?: unknown;
         title?: unknown;
       };
     };
@@ -56,58 +138,37 @@ export const extractApiErrorMessage = (
 
   const data = err.response?.data;
 
-  // 1. Array de validación del backend: [{ field, rule, message }]
-  if (Array.isArray(data?.message)) {
-    const messages = data.message
-      .map((item) => {
-        if (typeof item === 'object' && item !== null) {
-          const v = item as ApiValidationErrorItem;
-          return v.message || (v.field ? `${v.field}: ${v.rule || 'inválido'}` : '');
-        }
-        return typeof item === 'string' ? item : '';
-      })
-      .filter(Boolean);
-
-    if (messages.length > 0) {
-      return messages.join(' • ');
+  // 1. Array u objeto de validación del backend: [{ field, rule, message }] / [{ property, constraints }]
+  if (Array.isArray(data?.message) || (data?.message && typeof data.message === 'object')) {
+    const items = extractApiFieldErrors({ response: { data: { message: data.message } } });
+    if (items.length > 0) {
+      return items.map((item) => item.message).join(' • ');
     }
   }
 
-  // 2. Objeto único de validación: { field, rule, message }
-  if (data?.message && typeof data.message === 'object') {
-    const v = data.message as ApiValidationErrorItem;
-    if (v.message) return v.message;
-    if (v.field) return `${v.field}: ${v.rule || 'inválido'}`;
-  }
-
-  // 3. Cadena en response.data.message
+  // 2. Cadena en response.data.message
   if (typeof data?.message === 'string' && data.message.trim().length > 0) {
     return data.message;
   }
 
-  // 4. RFC 7807 Problem Details (detail)
+  // 3. RFC 7807 Problem Details (detail)
   if (typeof data?.detail === 'string' && data.detail.trim().length > 0) {
     return data.detail;
   }
 
-  // 5. RFC 7807 invalidParams
-  if (Array.isArray(data?.invalidParams)) {
-    const messages = data.invalidParams
-      .map((item) => {
-        if (typeof item === 'object' && item !== null) {
-          const v = item as { field?: string; message?: string };
-          return v.message || v.field || '';
-        }
-        return String(item);
-      })
-      .filter(Boolean);
-
-    if (messages.length > 0) {
-      return messages.join(' • ');
+  // 4. RFC 7807 invalidParams o errors
+  for (const list of [data?.invalidParams, data?.errors]) {
+    if (Array.isArray(list)) {
+      const messages = list
+        .map((item) => formatValidationItem(item)?.message)
+        .filter((msg): msg is string => Boolean(msg));
+      if (messages.length > 0) {
+        return messages.join(' • ');
+      }
     }
   }
 
-  // 6. Mensaje en error JS nativo
+  // 5. Mensaje en error JS nativo
   if (typeof err.message === 'string' && err.message.trim().length > 0 && !/^Request failed with status code \d+$/i.test(err.message)) {
     return err.message;
   }

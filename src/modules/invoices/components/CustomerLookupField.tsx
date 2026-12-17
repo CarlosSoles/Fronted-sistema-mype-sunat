@@ -127,7 +127,7 @@ export const CustomerLookupField = ({ unico = false, erroresExternos, documento,
       <label htmlFor="doc-cliente" className="text-xs font-medium">{labelDocumento}<span aria-hidden="true"> *</span></label>
       <input aria-label={labelDocumento} aria-required={!disabled} aria-invalid={Boolean(docError)} aria-describedby="doc-cliente-error" disabled={disabled} id="doc-cliente" className="h-9 w-full rounded-md border bg-background px-3 text-sm" value={documento} placeholder={placeholderDocumento} autoComplete="off"
         onFocus={() => { setRespuesta(null); setConsulta({ campo: 'documento', texto: documento }); }}
-        onChange={(e) => { const valor = e.target.value.replace(/\D/g, ''); onDocumentoChange?.(valor); setRespuesta(null); setConsulta({ campo: 'documento', texto: valor }); }}
+        onChange={(e) => { const valor = e.target.value; onDocumentoChange?.(valor); setRespuesta(null); setConsulta({ campo: 'documento', texto: valor }); }}
         onKeyDown={(e) => { if (e.key === 'Escape') setConsulta(null); }} />
       <InlineInvoiceError id="doc-cliente-error" mensaje={docError} />
       {lista('documento')}

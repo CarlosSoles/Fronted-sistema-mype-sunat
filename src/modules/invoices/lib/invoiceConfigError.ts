@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { extractApiErrorMessage } from '@/lib/apiErrors';
 
 const mensajes: Record<string, string> = {
   ISSUER_RUC_INVALID: 'El RUC emisor debe tener exactamente 11 dígitos o quedar vacío para limpiar.',
@@ -13,13 +14,15 @@ const mensajes: Record<string, string> = {
 export function invoiceConfigError(error: unknown): string {
   if (axios.isAxiosError(error)) {
     const status = error.response?.status;
-    const message: unknown = error.response?.data?.message;
-    const codigo = Array.isArray(message) ? message.join('; ') : typeof message === 'string' ? message : '';
+    const rawMessage: unknown = error.response?.data?.message;
+    const codigo = typeof rawMessage === 'string'
+      ? rawMessage
+      : extractApiErrorMessage(error, '');
     const detalle = mensajes[codigo] ?? codigo;
     const titulo = status === 401 ? 'La sesión ha caducado. Inicie sesión nuevamente.'
       : status === 403 ? 'Solo un administrador puede guardar esta configuración.'
       : status === 400 ? 'No se pudo guardar: revise la configuración.' : 'No se pudo completar la solicitud.';
     return detalle ? `${titulo} ${detalle}` : titulo;
   }
-  return error instanceof Error ? error.message : 'No se pudo completar la solicitud.';
+  return extractApiErrorMessage(error, 'No se pudo completar la solicitud.');
 }

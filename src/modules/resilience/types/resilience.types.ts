@@ -9,6 +9,13 @@ export interface CircuitBreakerMetrics {
   successfulCalls: number;
   failedCalls: number;
   lastStateChange: string;
+  /** Segundos desde el primer fallo del ciclo hasta la apertura. */
+  mttdSeconds?: number | null;
+  /** Segundos desde la apertura hasta el cierre. */
+  mttrSeconds?: number | null;
+  /** Estado real de la caída según el servidor (sobrevive a recargar). */
+  chaosActive?: boolean;
+  chaos?: ChaosScenario | null;
 }
 
 export interface DlqItem {

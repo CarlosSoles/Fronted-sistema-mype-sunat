@@ -32,14 +32,23 @@ export function useOfflineQueue() {
     let cancelled = false;
 
     void (async () => {
-      await resetStuckItems();
-      if (cancelled) return;
+      try {
+        await resetStuckItems();
+        if (cancelled) return;
 
-      await refresh();
-      if (cancelled) return;
+        await refresh();
+        if (cancelled) return;
 
-      setIsLoading(false);
-      void sync();
+        setIsLoading(false);
+        void sync().catch(() => {});
+      } catch {
+        // Sin IndexedDB (navegador restringido, ventana privada o entorno de
+        // pruebas) la cola no existe, pero la pantalla debe seguir usable.
+        if (!cancelled) {
+          setItems([]);
+          setIsLoading(false);
+        }
+      }
     })();
 
     return () => {

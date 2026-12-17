@@ -55,18 +55,6 @@ const FILTROS_INICIALES: InvoiceFiltros = {
   hasta: '',
 };
 
-/**
- * Fecha `YYYY-MM-DD` en la zona horaria del equipo, no en UTC.
- *
- * Un comprobante emitido a las 20:00 en Lima sigue siendo del mismo día
- * calendario; `toISOString()` lo habría fechado un día antes.
- */
-export const fechaLocalIso = (d: Date): string => {
-  const mes = String(d.getMonth() + 1).padStart(2, '0');
-  const dia = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mes}-${dia}`;
-};
-
 /** Indica si el usuario está viendo un subconjunto y no el periodo completo. */
 const hayFiltrosActivos = (
   filtros: InvoiceFiltros,
@@ -181,7 +169,6 @@ export const InvoiceList = () => {
     />
   );
 
-
   return (
     <Page className={activeSection === 'notas' ? 'm1-notas-integradas' : undefined}>
       <PageHeader
@@ -238,10 +225,6 @@ export const InvoiceList = () => {
       {activeSection === 'comprobantes' && !isLoading && !isError && (
         <InvoiceCombinedSummary resumen={resumenCombinado} />
       )}
-
-
-
-
 
         {activeSection === 'comprobantes' && <section className="flex-1 outline-none">
           {incluirNotas&&<button className="mb-3 rounded border px-3 py-2 text-sm" onClick={()=>{const params=new URLSearchParams(search);params.delete('incluir_notas');navigate({pathname,search:params.toString()},{replace:true});}}>Tipos: facturas, boletas y notas · Quitar filtro</button>}

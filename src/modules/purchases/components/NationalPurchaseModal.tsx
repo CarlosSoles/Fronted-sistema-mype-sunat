@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { purchasesApi } from '../services/purchasesApi';
 import type { CreatePurchasePayload } from '../types/purchases.types';
+import { getRucProveedorError, sanearRuc } from '../validators/rucProveedor';
 import { inventoryApi } from '@/modules/inventory/services/inventoryApi';
 import {
   ShoppingBag,
@@ -75,6 +76,12 @@ export const NationalPurchaseModal: React.FC<NationalPurchaseModalProps> = ({
   >([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  /** Evita regañar al usuario con el campo vacío antes de que lo toque. */
+  const [rucTouched, setRucTouched] = useState(false);
+
+  /** Motivo concreto por el que el RUC no sirve (null si es válido). */
+  const rucError = getRucProveedorError(supplierDocNumber);
+  const mostrarErrorRuc = rucTouched && rucError !== null;
 
   // Cargar catálogo de productos y servicios para autocompletar SKUs
   useEffect(() => {
@@ -167,8 +174,16 @@ export const NationalPurchaseModal: React.FC<NationalPurchaseModalProps> = ({
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!supplierDocNumber.trim() || !supplierName.trim()) {
-      setErrorMessage('El RUC y la razón social del proveedor son obligatorios.');
+    // El RUC del proveedor se valida con el módulo 11 de SUNAT (11 dígitos,
+    // prefijo válido y dígito verificador) antes de tocar el backend.
+    if (rucError) {
+      setRucTouched(true);
+      setErrorMessage(rucError);
+      return;
+    }
+
+    if (!supplierName.trim()) {
+      setErrorMessage('La razón social del proveedor es obligatoria.');
       return;
     }
 
@@ -253,17 +268,42 @@ export const NationalPurchaseModal: React.FC<NationalPurchaseModalProps> = ({
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="font-medium text-muted-foreground uppercase text-[11px]">
+                <label
+                  htmlFor="proveedor-ruc"
+                  className="font-medium text-muted-foreground uppercase text-[11px]"
+                >
                   RUC del Proveedor *
                 </label>
                 <Input
+                  id="proveedor-ruc"
                   placeholder="ej: 20601234567"
+                  inputMode="numeric"
+                  autoComplete="off"
                   maxLength={11}
                   value={supplierDocNumber}
-                  onChange={(e) => setSupplierDocNumber(e.target.value)}
+                  onChange={(e) => {
+                    setSupplierDocNumber(sanearRuc(e.target.value));
+                    setErrorMessage(null);
+                  }}
+                  onBlur={() => setRucTouched(true)}
+                  aria-invalid={mostrarErrorRuc}
+                  aria-describedby={mostrarErrorRuc ? 'proveedor-ruc-error' : undefined}
                   className="mt-1 h-8 text-xs font-mono"
                   required
                 />
+                {mostrarErrorRuc ? (
+                  <p
+                    id="proveedor-ruc-error"
+                    role="alert"
+                    className="mt-1 text-[10px] font-normal normal-case text-destructive"
+                  >
+                    {rucError}
+                  </p>
+                ) : (
+                  <p className="mt-1 text-[10px] font-normal normal-case text-muted-foreground">
+                    11 dígitos, sin letras ni guiones (módulo 11 SUNAT).
+                  </p>
+                )}
               </div>
               <div>
                 <label className="font-medium text-muted-foreground uppercase text-[11px]">

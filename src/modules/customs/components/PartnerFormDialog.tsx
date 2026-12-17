@@ -1,7 +1,12 @@
 import { resumenTercero } from '../lib/partnerSummary';
 import { etiquetaCondicionPago } from '../lib/paymentTerms';
 import { useRucAutofill } from '@/modules/invoices/hooks/useRucAutofill';
-import { errorDatosTercero } from '../libPartnerValidation';
+import {
+  erroresCamposTercero,
+  type PartnerFieldKey,
+} from '../libPartnerValidation';
+import { esCodigoPaisIso2, ISO_3166_ALPHA2_COUNTRIES } from '../lib/isoCountries';
+import { extractApiErrorMessage, extractApiFieldErrors } from '@/lib/apiErrors';
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, Input, Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui';
@@ -9,18 +14,117 @@ import { masterDataApi, type BusinessPartnerRecord, type PartnerRole } from '../
 import { catalogsApi } from '../services/catalogsApi';
 import { enqueuePartnerCreate } from '@/lib/outbox';
 import { apiClient } from '@/lib/axios';
-import { Building2, Landmark, Ship } from 'lucide-react';
+import { Building2, Landmark, Ship, Trash2 } from 'lucide-react';
 
 export const PARTNER_ROLES: PartnerRole[] = ['CLIENTE', 'PROVEEDOR', 'IMPORTADOR', 'AGENTE', 'TRANSPORTISTA'];
+
+const MAPA_CAMPOS_API: Record<string, PartnerFieldKey> = {
+  docnumber: 'docNumber',
+  doc_number: 'docNumber',
+  documentnumber: 'docNumber',
+  legalname: 'legalName',
+  legal_name: 'legalName',
+  businessname: 'legalName',
+  business_name: 'legalName',
+  tradename: 'tradeName',
+  trade_name: 'tradeName',
+  countrycode: 'countryCode',
+  country_code: 'countryCode',
+  email: 'email',
+  correo: 'email',
+  phone: 'phone',
+  telefono: 'phone',
+  roles: 'roles',
+};
+
+const ETIQUETA_CAMPO_API: Record<PartnerFieldKey, string> = {
+  docNumber: 'Número de documento',
+  legalName: 'Razón social',
+  tradeName: 'Nombre comercial',
+  countryCode: 'País',
+  email: 'Correo electrónico',
+  phone: 'Teléfono',
+  roles: 'Roles asignados',
+};
+
+const normalizarMensajeRegla = (campo: PartnerFieldKey | undefined, mensaje: string, regla?: string): string => {
+  const limpio = mensaje.trim();
+  const soloCodigoRegla = Boolean(regla && limpio.toLowerCase() === `${campo ?? ''}: ${regla}`.toLowerCase());
+  if (!soloCodigoRegla && limpio && !/^[a-z_]+:\s*[a-z_]+$/i.test(limpio)) {
+    return limpio;
+  }
+  if (campo === 'email') return 'El correo electrónico no tiene un formato válido.';
+  if (campo === 'phone') return 'El teléfono solo puede contener dígitos y un «+» inicial opcional.';
+  if (campo === 'countryCode') return 'Seleccione un país válido de la lista ISO 3166-1 alfa-2.';
+  if (campo === 'docNumber') return 'El número de documento no es válido.';
+  if (campo === 'legalName') return 'La razón social no es válida.';
+  if (campo === 'tradeName') return 'El nombre comercial no es válido.';
+  if (campo === 'roles') return 'Seleccione al menos un rol válido.';
+  return limpio || 'El valor ingresado no es válido.';
+};
+
 export const partnerApiError = (error: unknown): string => {
-  const err = error as { response?: { data?: { message?: unknown } }; message?: string };
-  const message = err.response?.data?.message;
-  return Array.isArray(message) ? message.join(' · ') : typeof message === 'string' ? message : err.message || 'No se pudo procesar la solicitud.';
+  const fieldErrors = extractApiFieldErrors(error);
+  if (fieldErrors.length > 0) {
+    return fieldErrors
+      .map((item) => {
+        const clave = item.field ? MAPA_CAMPOS_API[item.field.toLowerCase()] : undefined;
+        const detalle = normalizarMensajeRegla(clave, item.message, item.rule);
+        if (clave && !detalle.toLowerCase().includes(ETIQUETA_CAMPO_API[clave].toLowerCase())) {
+          return `${ETIQUETA_CAMPO_API[clave]}: ${detalle}`;
+        }
+        return detalle;
+      })
+      .join(' · ');
+  }
+  return extractApiErrorMessage(error, 'No se pudo procesar la solicitud.');
+};
+
+export const extraerErroresApiTercero = (
+  error: unknown,
+): { general: string; campos: Partial<Record<PartnerFieldKey, string>> } => {
+  const items = extractApiFieldErrors(error);
+  const campos: Partial<Record<PartnerFieldKey, string>> = {};
+  const generales: string[] = [];
+
+  for (const item of items) {
+    const clave = item.field ? MAPA_CAMPOS_API[item.field.toLowerCase()] : undefined;
+    const mensaje = normalizarMensajeRegla(clave, item.message, item.rule);
+    if (clave) {
+      campos[clave] = campos[clave] ? `${campos[clave]} · ${mensaje}` : mensaje;
+    } else {
+      generales.push(mensaje);
+    }
+  }
+
+  if (Object.keys(campos).length === 0) {
+    const texto = partnerApiError(error);
+    const lower = texto.toLowerCase();
+    if (/\b(email|correo)\b/.test(lower)) {
+      campos.email = texto;
+    } else if (/\b(phone|tel[eé]fono)\b/.test(lower)) {
+      campos.phone = texto;
+    } else if (/\b(country|pa[ií]s)\b/.test(lower)) {
+      campos.countryCode = texto;
+    } else if (/\b(doc_?number|documento|ruc|dni)\b/.test(lower)) {
+      campos.docNumber = texto;
+    } else if (/\b(trade_?name|nombre comercial)\b/.test(lower)) {
+      campos.tradeName = texto;
+    } else if (/\b(legal_?name|raz[oó]n social)\b/.test(lower)) {
+      campos.legalName = texto;
+    } else {
+      return { general: texto, campos };
+    }
+    return { general: '', campos };
+  }
+
+  return { general: generales.join(' · '), campos };
 };
 
 interface Props {
   onClose: () => void;
   onSaved?: (partner: BusinessPartnerRecord) => void;
+  onDeleted?: (partner: BusinessPartnerRecord) => void;
   partner?: BusinessPartnerRecord;
   initialRole?: PartnerRole;
   requiredRole?: PartnerRole;
@@ -35,6 +139,7 @@ interface Props {
 export function PartnerFormDialog({
   onClose,
   onSaved,
+  onDeleted,
   partner,
   initialRole = 'PROVEEDOR',
   requiredRole,
@@ -168,10 +273,26 @@ export function PartnerFormDialog({
     setForm((actual) => ({ ...actual, legalName: datos.razonSocial, address: datos.direccionFiscal ?? '' }));
   });
   const [error, setError] = useState('');
-  const [errorDocumento, setErrorDocumento] = useState('');
+  const [serverFieldErrors, setServerFieldErrors] = useState<Partial<Record<PartnerFieldKey, string>>>({});
+  const [touched, setTouched] = useState<Partial<Record<PartnerFieldKey, boolean>>>({});
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [existing, setExisting] = useState<BusinessPartnerRecord | null>(null);
   const [retencion, setRetencion] = useState(false);
   const [percepcion, setPercepcion] = useState(false);
+
+  const marcarTocado = (campo: PartnerFieldKey) => {
+    setTouched((prev) => (prev[campo] ? prev : { ...prev, [campo]: true }));
+  };
+
+  const limpiarErrorServidor = (campo: PartnerFieldKey) => {
+    setServerFieldErrors((prev) => {
+      if (!prev[campo]) return prev;
+      const next = { ...prev };
+      delete next[campo];
+      return next;
+    });
+  };
 
   useQuery({
     queryKey: ['master-data', 'partner-tax-status', 'form', partner?.id],
@@ -186,6 +307,8 @@ export function PartnerFormDialog({
 
   const toggleRole = (role: PartnerRole) => {
     rucAutofill.cancelar();
+    marcarTocado('roles');
+    limpiarErrorServidor('roles');
     setRoles((prev) => {
       const next = prev.includes(role) ? prev.filter((r) => r !== role) : [...prev, role];
       if (role === 'IMPORTADOR' && !prev.includes('IMPORTADOR')) {
@@ -209,13 +332,28 @@ export function PartnerFormDialog({
     ]);
   };
 
-  const errorValidacion = !isImportador
-    ? errorDatosTercero(form, Boolean(partner), partner ? { docType: partner.doc_type, docNumber: partner.doc_number } : undefined)
-    : !form.legalName.trim()
-    ? 'Indique la razón social del proveedor.'
-    : !form.countryCode.trim()
-    ? 'Indique el código de país (ISO-2).'
-    : '';
+  const fieldErrors = erroresCamposTercero(
+    form,
+    Boolean(partner),
+    partner ? { docType: partner.doc_type, docNumber: partner.doc_number } : undefined,
+    {
+      omitirDocumento: isImportador,
+      roles,
+      requerirRoles: !isImportador || !isCustoms,
+    },
+  );
+
+  const errorDeCampo = (campo: PartnerFieldKey): string | undefined => {
+    if (serverFieldErrors[campo]) return serverFieldErrors[campo];
+    if ((touched[campo] || attemptedSubmit) && fieldErrors[campo]) return fieldErrors[campo];
+    return undefined;
+  };
+
+  const hayErroresValidacion = Object.keys(fieldErrors).length > 0;
+  const hayErroresVisibles = (Object.keys(fieldErrors) as PartnerFieldKey[]).some((campo) =>
+    Boolean(errorDeCampo(campo)),
+  );
+  const errorValidacion = Object.values(fieldErrors)[0] ?? '';
 
   const save = useMutation({
     mutationFn: async (addRole: boolean) => {
@@ -366,11 +504,120 @@ export function PartnerFormDialog({
       }
       onClose();
     },
-    onError: (e) => setError(partnerApiError(e)),
+    onError: (e) => {
+      const parsed = extraerErroresApiTercero(e);
+      setServerFieldErrors(parsed.campos);
+      setError(parsed.general);
+    },
   });
 
+  const remove = useMutation({
+    mutationFn: async () => {
+      if (!partner) return;
+      await masterDataApi.deletePartner(partner.id);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['master-data', 'partners'] });
+      void queryClient.invalidateQueries({ queryKey: ['master-data', 'partner'] });
+      void queryClient.invalidateQueries({ queryKey: ['master-data', 'partner-tax-status'] });
+      void queryClient.invalidateQueries({ queryKey: ['customs', 'suppliers'] });
+      void queryClient.invalidateQueries({ queryKey: ['foreign-suppliers'] });
+      if (partner) onDeleted?.(partner);
+      onClose();
+    },
+    onError: (e) => {
+      setConfirmingDelete(false);
+      setError(partnerApiError(e));
+    },
+  });
+
+  const intentarGuardar = () => {
+    setError('');
+    setServerFieldErrors({});
+    if (hayErroresValidacion) {
+      setAttemptedSubmit(true);
+      return;
+    }
+    save.mutate(false);
+  };
+
+  const busy = save.isPending || remove.isPending;
+  const countryCodeActual = form.countryCode.trim().toUpperCase();
+  const countryCodeEsValido = esCodigoPaisIso2(countryCodeActual);
+  const renderCountryOptions = () => (
+    <>
+      {!countryCodeEsValido && (
+        <option value={form.countryCode} disabled>
+          {countryCodeActual ? `${countryCodeActual} — Código inválido (seleccione un país)` : 'Seleccione un país...'}
+        </option>
+      )}
+      {ISO_3166_ALPHA2_COUNTRIES.map((country) => (
+        <option key={country.code} value={country.code}>
+          {country.code} — {country.name}
+        </option>
+      ))}
+    </>
+  );
+
+  const renderDeleteAction = () => {
+    if (!partner) return null;
+    if (confirmingDelete) {
+      return (
+        <div className="mr-auto flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-destructive">¿Eliminar o desactivar este tercero?</span>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              setError('');
+              remove.mutate();
+            }}
+          >
+            {remove.isPending ? 'Eliminando...' : 'Confirmar eliminación'}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={() => setConfirmingDelete(false)}
+          >
+            Conservar
+          </Button>
+        </div>
+      );
+    }
+    return (
+      <Button
+        type="button"
+        variant="destructive"
+        size="sm"
+        disabled={busy}
+        onClick={() => {
+          setError('');
+          setConfirmingDelete(true);
+        }}
+        className="mr-auto gap-1.5"
+      >
+        <Trash2 className="h-3.5 w-3.5" />
+        Eliminar / desactivar
+      </Button>
+    );
+  };
+
+  const docError = errorDeCampo('docNumber');
+  const legalNameError = errorDeCampo('legalName');
+  const tradeNameError = errorDeCampo('tradeName');
+  const countryError = errorDeCampo('countryCode');
+  const emailError = errorDeCampo('email');
+  const phoneError = errorDeCampo('phone');
+  const rolesError = errorDeCampo('roles');
+  const guardarBloqueado = busy || hayErroresVisibles || (attemptedSubmit && hayErroresValidacion);
+
   return (
-    <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
         onOpenAutoFocus={(e) => {
           const field = !form.docNumber.trim() ? numeroRef.current : !form.legalName.trim() ? nombreRef.current : null;
@@ -396,7 +643,6 @@ export function PartnerFormDialog({
 
         {error && <p role="alert" className="text-destructive text-xs">{error}</p>}
         {!isImportador && rucAutofill.aviso && <p role="status" className="text-sm">{rucAutofill.aviso}</p>}
-        {!existing && errorValidacion && !isImportador && <p role="alert" className="text-destructive text-xs">{errorValidacion}</p>}
 
         {existing ? (
           <div>
@@ -421,7 +667,7 @@ export function PartnerFormDialog({
                 <p className="mb-1.5 font-medium text-[11px] text-foreground">
                   Roles asignados <span aria-hidden="true">*</span>
                 </p>
-                <div role="group" aria-label="Roles asignados" className="flex flex-wrap gap-2">
+                <div role="group" aria-label="Roles asignados" aria-invalid={Boolean(rolesError)} className="flex flex-wrap gap-2">
                   {PARTNER_ROLES.map((r) => (
                     <label
                       key={r}
@@ -437,6 +683,7 @@ export function PartnerFormDialog({
                     </label>
                   ))}
                 </div>
+                {rolesError && <p id="partner-roles-error" role="alert" className="mt-1 text-xs text-destructive">{rolesError}</p>}
               </div>
             )}
 
@@ -452,22 +699,39 @@ export function PartnerFormDialog({
                     ref={nombreRef}
                     placeholder="Ej: Shenzhen Yantian Electronics Co., Ltd."
                     value={form.legalName}
-                    onChange={(e) => setForm({ ...form, legalName: e.target.value })}
+                    aria-invalid={Boolean(legalNameError)}
+                    aria-describedby={legalNameError ? 'foreign-legal-name-error' : undefined}
+                    onChange={(e) => {
+                      marcarTocado('legalName');
+                      limpiarErrorServidor('legalName');
+                      setForm({ ...form, legalName: e.target.value });
+                    }}
+                    onBlur={() => marcarTocado('legalName')}
                     required
                     className="h-8 text-xs"
                   />
+                  {legalNameError && <p id="foreign-legal-name-error" role="alert" className="mt-1 text-xs text-destructive">{legalNameError}</p>}
                 </div>
                 <div>
-                  <label className="font-medium block mb-1">País (ISO-2) *</label>
-                  <Input
+                  <label htmlFor="foreign-country-code" className="font-medium block mb-1">País (ISO-2) *</label>
+                  <select
+                    id="foreign-country-code"
                     aria-label="País (ISO-2)"
-                    placeholder="CN, US, DE, JP..."
-                    value={form.countryCode}
-                    onChange={(e) => setForm({ ...form, countryCode: e.target.value.toUpperCase() })}
+                    aria-invalid={Boolean(countryError)}
+                    aria-describedby={countryError ? 'foreign-country-error' : undefined}
+                    value={countryCodeEsValido ? countryCodeActual : form.countryCode}
+                    onChange={(e) => {
+                      marcarTocado('countryCode');
+                      limpiarErrorServidor('countryCode');
+                      setForm({ ...form, countryCode: e.target.value.toUpperCase() });
+                    }}
+                    onBlur={() => marcarTocado('countryCode')}
                     required
-                    maxLength={2}
-                    className="h-8 text-xs font-mono uppercase"
-                  />
+                    className="w-full h-8 px-2 text-xs rounded-md border border-input bg-background"
+                  >
+                    {renderCountryOptions()}
+                  </select>
+                  {countryError && <p id="foreign-country-error" role="alert" className="mt-1 text-xs text-destructive">{countryError}</p>}
                 </div>
               </div>
 
@@ -628,38 +892,53 @@ export function PartnerFormDialog({
                   <label className="font-medium block mb-1">Email de Contacto</label>
                   <Input
                     aria-label="Email de Contacto"
-                    type="email"
+                    inputMode="email"
+                    aria-invalid={Boolean(emailError)}
+                    aria-describedby={emailError ? 'foreign-email-error' : undefined}
                     placeholder="export@supplier.com"
                     value={form.email}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    onChange={(e) => {
+                      marcarTocado('email');
+                      limpiarErrorServidor('email');
+                      setForm({ ...form, email: e.target.value });
+                    }}
+                    onBlur={() => marcarTocado('email')}
                     className="h-8 text-xs font-mono"
                   />
+                  {emailError && <p id="foreign-email-error" role="alert" className="mt-1 text-xs text-destructive">{emailError}</p>}
                 </div>
                 <div>
                   <label className="font-medium block mb-1">Teléfono / WhatsApp</label>
                   <Input
                     aria-label="Teléfono / WhatsApp"
+                    inputMode="tel"
+                    aria-invalid={Boolean(phoneError)}
+                    aria-describedby={phoneError ? 'foreign-phone-error' : undefined}
                     placeholder="+86 755 8888 9999"
                     value={form.phone}
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    onChange={(e) => {
+                      marcarTocado('phone');
+                      limpiarErrorServidor('phone');
+                      setForm({ ...form, phone: e.target.value });
+                    }}
+                    onBlur={() => marcarTocado('phone')}
                     className="h-8 text-xs font-mono"
                   />
+                  {phoneError && <p id="foreign-phone-error" role="alert" className="mt-1 text-xs text-destructive">{phoneError}</p>}
                 </div>
               </div>
             </div>
 
-            <DialogFooter>
-              <Button type="button" variant="outline" size="sm" disabled={save.isPending} onClick={onClose}>
+            <DialogFooter className="flex flex-wrap items-center gap-2 sm:justify-end">
+              {renderDeleteAction()}
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onClose}>
                 Cancelar
               </Button>
               <Button
                 type="button"
                 size="sm"
-                disabled={save.isPending || !form.legalName.trim() || !form.countryCode.trim()}
-                onClick={() => {
-                  setError('');
-                  save.mutate(false);
-                }}
+                disabled={guardarBloqueado}
+                onClick={intentarGuardar}
                 className="gap-1.5"
               >
                 {save.isPending
@@ -685,6 +964,8 @@ export function PartnerFormDialog({
                   value={form.docType}
                   onChange={(e) => {
                     rucAutofill.cancelar();
+                    limpiarErrorServidor('docNumber');
+                    if (form.docNumber.trim()) marcarTocado('docNumber');
                     setForm({ ...form, docType: e.target.value });
                   }}
                 >
@@ -699,42 +980,42 @@ export function PartnerFormDialog({
                 <Input
                   ref={numeroRef}
                   aria-required="true"
-                  aria-invalid={!form.docNumber.trim()}
-                  aria-describedby={!form.docNumber.trim() ? "partner-numero-error" : undefined}
+                  aria-invalid={Boolean(docError)}
+                  aria-describedby={docError ? 'partner-numero-error' : undefined}
                   aria-label="Número"
                   disabled={!!partner}
-                  placeholder="Ej. 20100000001"
+                  placeholder={form.docType === '1' ? 'Ej. 12345678' : 'Ej. 20100000001'}
                   value={form.docNumber}
                   onChange={(e) => {
                     rucAutofill.cancelar();
-                    if (form.docType === '6') {
-                      const digitos = e.target.value.replace(/\D/g, '').slice(0, 11);
-                      if (digitos && !/^[12]/.test(digitos)) {
-                        setErrorDocumento('El RUC debe iniciar con 1 o 2 (10, 15, 16, 17 o 20).');
-                        return;
-                      }
-                      if (digitos.length >= 2 && !['10', '15', '16', '17', '20'].includes(digitos.slice(0, 2))) {
-                        setErrorDocumento('El prefijo del RUC debe ser 10, 15, 16, 17 o 20.');
-                        return;
-                      }
-                      setErrorDocumento('');
-                      setForm({ ...form, docNumber: digitos });
-                      if (enableRucLookup && roles.includes('CLIENTE') && form.countryCode === 'PE') {
-                        rucAutofill.consultar(digitos);
-                      }
-                      return;
-                    }
-                    const valor = form.docType === '1' ? e.target.value.replace(/\D/g, '').slice(0, 8) : e.target.value;
-                    setErrorDocumento('');
+                    marcarTocado('docNumber');
+                    limpiarErrorServidor('docNumber');
+                    const valor = e.target.value;
                     setForm({ ...form, docNumber: valor });
+                    const limpio = valor.trim();
+                    if (
+                      form.docType === '6' &&
+                      enableRucLookup &&
+                      roles.includes('CLIENTE') &&
+                      countryCodeActual === 'PE' &&
+                      /^\d{11}$/.test(limpio) &&
+                      ['10', '15', '16', '17', '20'].includes(limpio.slice(0, 2))
+                    ) {
+                      rucAutofill.consultar(limpio);
+                    }
                   }}
+                  onBlur={() => marcarTocado('docNumber')}
                 />
-                {errorDocumento ? (
-                  <p id="partner-numero-error" className="text-xs text-destructive">{errorDocumento}</p>
-                ) : errorValidacion && errorValidacion.toLowerCase().includes('documento') ? (
-                  <p id="partner-numero-error" className="text-xs text-destructive">{errorValidacion}</p>
-                ) : !form.docNumber.trim() ? (
-                  <p id="partner-numero-error" className="text-xs text-destructive">Indique el número de documento.</p>
+                {docError ? (
+                  <p id="partner-numero-error" role="alert" className="mt-1 text-xs text-destructive">{docError}</p>
+                ) : !partner ? (
+                  <p className="mt-1 text-[11px] text-muted-foreground">
+                    {form.docType === '1'
+                      ? 'DNI de 8 dígitos numéricos.'
+                      : form.docType === '6'
+                        ? 'RUC de 11 dígitos (prefijo 10, 15, 16, 17 o 20).'
+                        : 'Hasta 20 caracteres.'}
+                  </p>
                 ) : null}
               </div>
               <div className="sm:col-span-2">
@@ -742,45 +1023,65 @@ export function PartnerFormDialog({
                 <Input
                   ref={nombreRef}
                   aria-required="true"
-                  aria-invalid={!form.legalName.trim()}
-                  aria-describedby={!form.legalName.trim() ? "partner-nombre-error" : undefined}
+                  aria-invalid={Boolean(legalNameError)}
+                  aria-describedby={legalNameError ? 'partner-nombre-error' : undefined}
                   aria-label="Razón social"
                   maxLength={200}
                   placeholder="Nombre o Razón Social oficial"
                   value={form.legalName}
                   onChange={(e) => {
                     rucAutofill.cancelar();
+                    marcarTocado('legalName');
+                    limpiarErrorServidor('legalName');
                     setForm({ ...form, legalName: e.target.value });
                   }}
+                  onBlur={() => marcarTocado('legalName')}
                 />
-                {errorValidacion && errorValidacion.toLowerCase().includes('razón social') ? (
-                  <p id="partner-nombre-error" className="text-xs text-destructive">{errorValidacion}</p>
-                ) : !form.legalName.trim() ? (
-                  <p id="partner-nombre-error" className="text-xs text-destructive">Indique la razón social o nombre.</p>
-                ) : null}
+                {legalNameError && (
+                  <p id="partner-nombre-error" role="alert" className="mt-1 text-xs text-destructive">{legalNameError}</p>
+                )}
               </div>
               <div>
                 <p className="mb-1 font-medium">Nombre comercial</p>
                 <Input
                   aria-label="Nombre comercial"
+                  aria-invalid={Boolean(tradeNameError)}
+                  aria-describedby={tradeNameError ? 'partner-comercial-error' : undefined}
                   maxLength={200}
                   placeholder="Nombre comercial abreviado"
                   value={form.tradeName}
-                  onChange={(e) => setForm({ ...form, tradeName: e.target.value })}
+                  onChange={(e) => {
+                    marcarTocado('tradeName');
+                    limpiarErrorServidor('tradeName');
+                    setForm({ ...form, tradeName: e.target.value });
+                  }}
+                  onBlur={() => marcarTocado('tradeName')}
                 />
+                {tradeNameError && (
+                  <p id="partner-comercial-error" role="alert" className="mt-1 text-xs text-destructive">{tradeNameError}</p>
+                )}
               </div>
               <div>
-                <p className="mb-1 font-medium">País (ISO ej. PE, CN, US)</p>
-                <Input
+                <p className="mb-1 font-medium">País (ISO 3166-1 alfa-2)</p>
+                <select
                   aria-label="País (ISO ej. PE, CN, US)"
-                  maxLength={2}
-                  placeholder="PE"
-                  value={form.countryCode}
+                  aria-invalid={Boolean(countryError)}
+                  aria-describedby={countryError ? 'partner-country-error' : undefined}
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  value={countryCodeEsValido ? countryCodeActual : form.countryCode}
                   onChange={(e) => {
                     rucAutofill.cancelar();
-                    setForm({ ...form, countryCode: e.target.value });
+                    marcarTocado('countryCode');
+                    limpiarErrorServidor('countryCode');
+                    setForm({ ...form, countryCode: e.target.value.toUpperCase() });
                   }}
-                />
+                  onBlur={() => marcarTocado('countryCode')}
+                >
+                  {renderCountryOptions()}
+                </select>
+                {countryError && (
+                  <p id="partner-country-error" role="alert" className="mt-1 text-xs text-destructive">{countryError}</p>
+                )}
               </div>
               <div>
                 <p className="mb-1 font-medium">Condición de pago</p>
@@ -851,19 +1152,41 @@ export function PartnerFormDialog({
                 <p className="mb-1 font-medium">Email de contacto</p>
                 <Input
                   aria-label="Email de contacto"
+                  inputMode="email"
+                  aria-invalid={Boolean(emailError)}
+                  aria-describedby={emailError ? 'partner-email-error' : undefined}
                   placeholder="contacto@empresa.com"
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  onChange={(e) => {
+                    marcarTocado('email');
+                    limpiarErrorServidor('email');
+                    setForm({ ...form, email: e.target.value });
+                  }}
+                  onBlur={() => marcarTocado('email')}
                 />
+                {emailError && (
+                  <p id="partner-email-error" role="alert" className="mt-1 text-xs text-destructive">{emailError}</p>
+                )}
               </div>
               <div>
                 <p className="mb-1 font-medium">Teléfono</p>
                 <Input
                   aria-label="Teléfono"
+                  inputMode="tel"
+                  aria-invalid={Boolean(phoneError)}
+                  aria-describedby={phoneError ? 'partner-phone-error' : undefined}
                   placeholder="+51 999 888 777"
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  onChange={(e) => {
+                    marcarTocado('phone');
+                    limpiarErrorServidor('phone');
+                    setForm({ ...form, phone: e.target.value });
+                  }}
+                  onBlur={() => marcarTocado('phone')}
                 />
+                {phoneError && (
+                  <p id="partner-phone-error" role="alert" className="mt-1 text-xs text-destructive">{phoneError}</p>
+                )}
               </div>
               <div className="sm:col-span-2">
                 <p className="mb-1 font-medium">Dirección fiscal / operativa</p>
@@ -883,11 +1206,10 @@ export function PartnerFormDialog({
                   role="group"
                   aria-label="Roles asignados"
                   aria-required="true"
-                  aria-invalid={!roles.length}
-                  aria-describedby={!roles.length ? "partner-roles-error" : undefined}
+                  aria-invalid={Boolean(rolesError)}
+                  aria-describedby={rolesError ? 'partner-roles-error' : undefined}
                   className="flex flex-wrap gap-2"
                 >
-                  {!roles.length && <p id="partner-roles-error" className="text-xs text-destructive">Seleccione al menos un rol.</p>}
                   {PARTNER_ROLES.map((r) => (
                     <label
                       key={r}
@@ -903,6 +1225,7 @@ export function PartnerFormDialog({
                     </label>
                   ))}
                 </div>
+                {rolesError && <p id="partner-roles-error" role="alert" className="mt-1 text-xs text-destructive">{rolesError}</p>}
               </div>
               {partner && (
                 <div className="space-y-1 sm:col-span-2">
@@ -947,18 +1270,17 @@ export function PartnerFormDialog({
               ) : null}
             </div>
 
-            <DialogFooter>
-              <Button variant="outline" disabled={save.isPending} onClick={onClose}>
+            <DialogFooter className="flex flex-wrap items-center gap-2 sm:justify-end">
+              {renderDeleteAction()}
+              <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
                 Cancelar
               </Button>
               <Button
-                disabled={save.isPending || Boolean(errorValidacion) || !roles.length}
-                onClick={() => {
-                  setError('');
-                  save.mutate(false);
-                }}
+                type="button"
+                disabled={guardarBloqueado}
+                onClick={intentarGuardar}
               >
-                {partner ? 'Guardar cambios' : 'Guardar tercero'}
+                {save.isPending ? 'Guardando...' : partner ? 'Guardar cambios' : 'Guardar tercero'}
               </Button>
             </DialogFooter>
           </>

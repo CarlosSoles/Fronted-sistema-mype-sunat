@@ -27,4 +27,3 @@ export const goodsReceiptSchema = z.object({
 });
 
 export type GoodsReceiptFormData = z.infer<typeof goodsReceiptSchema>;
-export type GoodsReceiptItemFormData = z.infer<typeof goodsReceiptItemSchema>;

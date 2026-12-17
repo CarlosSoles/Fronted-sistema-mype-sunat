@@ -12,7 +12,6 @@
  *    Solo la nota de crédito con motivo 13 hereda su forma de pago y cuotas.
  */
 import type { DescuentoGlobal } from './invoiceDescuentoGlobal';
-import type { LineaComprobante } from './invoiceTaxes';
 import { buscarAfectado } from './invoiceNotaOrigen';
 import type {
   ComprobanteDemo,
@@ -26,16 +25,8 @@ import {
   serieParaNota,
   type TipoEmisible,
 } from './invoiceEmitValidation';
-import {
-  calcularItem,
-  totalizarItems,
-  type ItemBorrador,
-} from './invoiceItems';
-import {
-  buscarDetraccion,
-  repartirEnCuotas,
-  type CuotaBorrador,
-} from './invoiceDetraccion';
+import { totalizarItems, type ItemBorrador } from './invoiceItems';
+import { buscarDetraccion, type CuotaBorrador } from './invoiceDetraccion';
 import { diasEntreFechas, fechaIsoValida, hoyEnLima } from './invoiceFecha';
 
 /** Estado editable del formulario de emisión. */
@@ -147,25 +138,6 @@ export const siguienteCorrelativo = (
 
   return Math.max(...deLaSerie) + 1;
 };
-
-/**
- * Convierte el borrador a las líneas que consume el motor tributario.
- *
- * TA-64: antes devolvía UNA línea con el campo `base` del formulario. Ahora
- * devuelve todas las líneas de la grilla, ya con su afectación y con las
- * gratuitas en cero (regla 3278).
- */
-export const borradorALiquidar = (
-  b: BorradorEmision,
-): readonly LineaComprobante[] =>
-  b.items.map((item) => {
-    const total = calcularItem(item);
-    return { base: total.base, afectacion: item.afectacion };
-  });
-
-/** Totales de la grilla del borrador (base, IGV, ICBPER y total). */
-export const totalesDelBorrador = (b: BorradorEmision) =>
-  totalizarItems(b.items);
 
 /** Indica si el tipo de comprobante es una Nota de Crédito o de Débito. */
 export const esTipoNota = (tipo: string): boolean =>
@@ -304,23 +276,6 @@ export const vincularDocumentoAfectado = (
     afectado,
   };
 };
-
-/** Cambia la forma de pago y reinicia el cronograma cuando pasa a contado. */
-export const cambiarFormaPago = (
-  b: BorradorEmision,
-  formaPago: BorradorEmision['formaPago'],
-  netoPendiente: number,
-): BorradorEmision => ({
-  ...b,
-  formaPago,
-  cuotas:
-    formaPago === 'Credito'
-      ? repartirEnCuotas(netoPendiente, b.numeroCuotas, b.fecha).map((c) => ({
-          monto: c.monto,
-          vencimiento: c.vencimiento,
-        }))
-      : [],
-});
 
 /**
  * Cambia la fecha de emisión y RE-DERIVA el cronograma (D9).

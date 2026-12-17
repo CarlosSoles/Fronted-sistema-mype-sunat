@@ -30,7 +30,3 @@ export const CATALOGO_59_MEDIOS_PAGO = {
 } as const;
 
 export type MedioPagoDetraccion = keyof typeof CATALOGO_59_MEDIOS_PAGO;
-
-export function esMedioPagoDetraccion(valor: unknown): valor is MedioPagoDetraccion {
-  return typeof valor === 'string' && Object.hasOwn(CATALOGO_59_MEDIOS_PAGO, valor);
-}

@@ -38,13 +38,14 @@ it('signos y exponentes se rechazan; vacío y decimal heredado salen como entero
   fireEvent.change(input,{target:{value:''}});fireEvent.blur(input);expect(input).toHaveValue(1);unmount();
   render(<Campo inicial={2.5}/>);expect(screen.getByLabelText('Cantidad guardada')).toHaveTextContent('2');fireEvent.blur(screen.getByRole('spinbutton'));expect(screen.getByLabelText('Cantidad guardada')).toHaveTextContent('2');
 });
-it.each(['NIU','KGM','ZZ'].flatMap(unidad=>[false,true].map(esNota=>({unidad,esNota}))))('$unidad, nota=$esNota: cantidad entera, límite y descuento heredado conservados', ({unidad,esNota}) => {
+it.each(['NIU','KGM','ZZ'].flatMap(unidad=>[false,true].map(esNota=>({unidad,esNota}))))('$unidad, nota=$esNota: conserva la cantidad escrita sin truncar, respeta límite y recalcula descuento heredado', ({unidad,esNota}) => {
   const onCambiar=vi.fn();
   const item=itemDesdeProducto({sku:'CLV-2',descripcion:'Clavo',unidad,valorUnitario:7.75,precioUnitario:9.145,afectacion:'10',discountRate:10},'p');
   render(<InvoiceItemsGrid items={[item]} esNota={esNota} cantidadesMaximas={[3]} onCambiar={onCambiar} onEliminar={vi.fn()}/>);
   const input=screen.getByLabelText('Cantidad de la línea 1') as HTMLInputElement;
-  expect(input.type).toBe('number');expect(input.step).toBe('1');expect(input.max).toBe('3');
-  fireEvent.change(input,{target:{value:'2.5'}});expect(onCambiar).toHaveBeenLastCalledWith(0,expect.objectContaining({cantidad:2,descuento:expect.objectContaining({monto:1.55})}));
+  expect(input.type).toBe('number');expect(input.step).toBe(!esNota && unidad === 'NIU' ? '1' : 'any');expect(input.max).toBe('3');
+  fireEvent.change(input,{target:{value:'2.5'}});
+  expect(onCambiar).toHaveBeenLastCalledWith(0,expect.objectContaining({cantidad:2.5,descuento:expect.objectContaining({monto:1.94})}));
 });
 it('Bolsas usa el mismo control entero, acepta cero y mantiene paso uno', () => {
   function Bolsas(){const[items,setItems]=useState([itemDesdeProducto({sku:'P',descripcion:'Producto',unidad:'KGM',valorUnitario:100,afectacion:'10'},'p')]);return <InvoiceItemsGrid items={items} onCambiar={(i,p)=>setItems(v=>[...actualizarItem(v,i,p)])} onEliminar={vi.fn()}/>;}
